@@ -1,48 +1,103 @@
 import { GamaSource } from "./lib/core/GamaSource";
+import { SceneManager } from "./lib/core/SceneManager";
 import { Scene } from "./lib/scene/Scene";
 import { createWhiteTexture } from "./lib/renderer/WhiteTexture";
-import { UIButton } from "./lib/ui/UIButton";
-import { UIPanel } from "./lib/ui/UIPanel";
-import { UILabel } from "./lib/ui/UILabel";
 import { createCanvasFont } from "./lib/ui/CanvasFont";
+import { UIButton } from "./lib/ui/UIButton";
+import { UILabel } from "./lib/ui/UILabel";
 
 const game = new GamaSource();
-const scene = new Scene(game.width, game.height);
 
 const white = createWhiteTexture(game.gl);
 const font = createCanvasFont(game.gl);
 
-const panel = new UIPanel();
-panel.texture = white;
-panel.width = 260;
-panel.height = 160;
-panel.setTopLeft(20, 20);
-panel.zIndex = 0;
+const scenes = new SceneManager(game);
 
-const button = new UIButton();
-button.texture = white;
-button.width = 200;
-button.height = 60;
-button.setTopLeft(50, 100);
-button.zIndex = 1;
+scenes.register("menu", (width, height) => {
 
-const label = new UILabel();
-label.setFont(font);
-label.setText("aperta");
-label.textAlign = "center";
-label.x = button.x;
-label.y = button.y;
-label.zIndex = 2;
+  const scene = new Scene(width, height);
 
-button.onClick = () => {
-  label.setText("lol");
-};
+  const title = new UILabel();
+  title.setFont(font);
+  title.setText("Menu");
+  title.textAlign = "center";
+  title.fontScale = 1.5;
+  title.x = width * 0.5;
+  title.y = height * 0.3;
+  title.zIndex = 0;
 
-scene.addUI(panel);
-scene.addUI(button);
-scene.addUI(label);
+  const startButton = new UIButton();
+  startButton.texture = white;
+  startButton.width = 220;
+  startButton.height = 60;
+  startButton.x = width * 0.5;
+  startButton.y = height * 0.55;
+  startButton.zIndex = 1;
 
-game.setScene(scene);
+  const startLabel = new UILabel();
+  startLabel.setFont(font);
+  startLabel.setText("Start");
+  startLabel.textAlign = "center";
+  startLabel.x = startButton.x;
+  startLabel.y = startButton.y;
+  startLabel.zIndex = 2;
+
+  startButton.onClick = () => {
+    scenes.clearCache("game");
+    scenes.change("game");
+  };
+
+  scene.addUI(title);
+  scene.addUI(startButton);
+  scene.addUI(startLabel);
+
+  return scene;
+
+});
+
+scenes.register("game", (width, height) => {
+
+  const scene = new Scene(width, height);
+
+  const title = new UILabel();
+  title.setFont(font);
+  title.setText("Game Scene");
+  title.textAlign = "center";
+  title.fontScale = 1.5;
+  title.x = width * 0.5;
+  title.y = height * 0.3;
+  title.zIndex = 0;
+
+  const menuButton = new UIButton();
+  menuButton.texture = white;
+  menuButton.width = 220;
+  menuButton.height = 60;
+  menuButton.x = width * 0.5;
+  menuButton.y = height * 0.6;
+  menuButton.zIndex = 1;
+
+  const menuLabel = new UILabel();
+  menuLabel.setFont(font);
+  menuLabel.setText("Menu");
+  menuLabel.textAlign = "center";
+  menuLabel.x = menuButton.x;
+  menuLabel.y = menuButton.y;
+  menuLabel.zIndex = 2;
+
+  menuButton.onClick = () => {
+    scenes.change("menu");
+  };
+
+  scene.addUI(title);
+  scene.addUI(menuButton);
+  scene.addUI(menuLabel);
+
+  return scene;
+
+});
+
+scenes.change("menu");
+
 game.start();
 
 export {};
