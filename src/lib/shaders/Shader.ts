@@ -1,5 +1,4 @@
-export const colorVertexSource = `
-#version 300 es
+export const colorVertexSource = `#version 300 es
 precision highp float;
 
 layout(location = 0) in vec2 a_position;
@@ -11,8 +10,7 @@ void main() {
 }
 `;
 
-export const colorFragmentSource = `
-#version 300 es
+export const colorFragmentSource = `#version 300 es
 precision mediump float;
 
 uniform vec4 u_color;

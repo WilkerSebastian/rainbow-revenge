@@ -1,5 +1,4 @@
-export const spriteVertexSource = `
-#version 300 es
+export const spriteVertexSource = `#version 300 es
 precision highp float;
 
 layout(location = 0) in vec2 a_position;
