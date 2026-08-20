@@ -8,7 +8,7 @@ import {
     scale,
     transformVec4,
     translate,
-} from "../math/Mat4";
+} from "../math/matrix/Mat4";
 
 export class Camera2D {
 
