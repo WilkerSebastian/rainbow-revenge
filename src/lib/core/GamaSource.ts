@@ -82,7 +82,12 @@ export class GamaSource {
 
     setScene(scene: Scene): void {
 
+        if (this.scene)
+            this.scene.input = null;
+
         this.scene = scene;
+
+        scene.input = this.input;
         
         scene.setViewport(this.width, this.height);
 

@@ -1,5 +1,6 @@
 import { Camera2D } from "../camera/Camera2D";
 import { GameObject } from "../gs/GameObject";
+import { Input } from "../input/Input";
 import type { SpriteBatch } from "../renderer/SpriteBatch";
 
 export class Scene {
@@ -16,6 +17,8 @@ export class Scene {
 
     private started = false;
     private needsSort = true;
+
+    public input: Input | null = null;
 
     constructor(viewportWidth: number, viewportHeight: number) {
 
@@ -277,5 +280,5 @@ export class Scene {
         this.needsSort = false;
 
     }
-    
+
 }
