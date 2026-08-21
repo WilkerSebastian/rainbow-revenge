@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import htmlMinifier from 'vite-plugin-html-minifier-terser'
+import glsl from 'vite-plugin-glsl'
 
 export default defineConfig({
     plugins: [
@@ -11,6 +12,11 @@ export default defineConfig({
             minifyCSS: true,
             minifyJS: true,
         }),
+        glsl({
+            minify: true, 
+            watch: true,
+            root: '/'
+        })
     ],
     build: {
         assetsInlineLimit: 0,

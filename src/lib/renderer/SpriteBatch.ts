@@ -1,10 +1,8 @@
 import { Camera2D } from "../camera/Camera2D";
 import { Shader } from "./ColorShader";
 import { Texture } from "./Texture";
-import {
-    spriteFragmentSource,
-    spriteVertexSource,
-} from "../shaders/SpriteShader";
+import spriteFragmentSource from "../shaders/fragment/sprite.glsl"
+import spriteVertexSource from "../shaders/vertex/sprite.glsl"
 
 export class SpriteBatch {
 

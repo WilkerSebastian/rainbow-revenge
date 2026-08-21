@@ -12,6 +12,7 @@
     "terser": "^5.50.0",
     "typescript": "7.0.2",
     "vite": "^8.2.2",
+    "vite-plugin-glsl": "^1.6.1",
     "vite-plugin-html-minifier-terser": "^3.8.0",
     "vite-plugin-singlefile": "^2.3.3"
   }
