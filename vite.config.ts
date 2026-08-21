@@ -1,7 +1,19 @@
-import { defineConfig } from 'vite'
+import { defineConfig, Plugin } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import htmlMinifier from 'vite-plugin-html-minifier-terser'
 import glsl from 'vite-plugin-glsl'
+
+function Logger(): Plugin {
+    return {
+        name: 'logger',
+        apply: 'serve',
+        configureServer(server) {
+            server.ws.on('log', (data) => {
+                console.log(data.color + data.header + "\x1b[0m", ...data.args)
+            })
+        },
+    }
+}
 
 export default defineConfig({
     plugins: [
@@ -13,10 +25,11 @@ export default defineConfig({
             minifyJS: true,
         }),
         glsl({
-            minify: true, 
+            minify: true,
             watch: true,
             root: '/'
-        })
+        }),
+        Logger()
     ],
     build: {
         assetsInlineLimit: 0,
