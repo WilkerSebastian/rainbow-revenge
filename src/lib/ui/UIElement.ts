@@ -6,6 +6,7 @@ import {
 } from "../math/collision/Collision2D";
 import type { Rect } from "../math/collision/Collision2D";
 import type { SpriteBatch } from "../renderer/SpriteBatch";
+import { AnchorPreset, getAnchorPreset } from "./UIAnchor";
 
 export abstract class UIElement extends GameObject {
 
@@ -18,17 +19,58 @@ export abstract class UIElement extends GameObject {
 
     onClick: (() => void) | null = null;
 
+    anchored = false;
+    anchorX = 0.5;
+    anchorY = 0.5;
+    pivotX = 0.5;
+    pivotY = 0.5;
+    offsetX = 0;
+    offsetY = 0;
+
     protected readonly rect: Rect = createRect(0, 0, 0, 0);
 
     private pressValid = false;
 
     override update(dt: number): void {
 
+        if (this.anchored)
+            this.applyAnchors();
+
         this.updateRect();
 
         this.handleInput();
 
         this.onUpdate(dt);
+
+    }
+
+    anchor(preset: AnchorPreset, offsetX: number = 0, offsetY: number = 0): void {
+
+        const values = getAnchorPreset(preset);
+
+        this.anchorX = values.anchorX;
+        this.anchorY = values.anchorY;
+        this.pivotX = values.pivotX;
+        this.pivotY = values.pivotY;
+        this.offsetX = offsetX;
+        this.offsetY = offsetY;
+        this.anchored = true;
+
+    }
+
+    applyAnchors(): void {
+
+        const camera = this.scene?.uiCamera;
+
+        if (!camera)
+            return;
+
+        const viewportWidth = camera.width;
+        const viewportHeight = camera.height;
+
+        this.x = this.anchorX * viewportWidth + this.offsetX + (0.5 - this.pivotX) * this.width;
+
+        this.y = this.anchorY * viewportHeight + this.offsetY + (0.5 - this.pivotY) * this.height;
 
     }
 
@@ -141,5 +183,5 @@ export abstract class UIElement extends GameObject {
             this.onRelease();
 
     }
-    
+
 }
