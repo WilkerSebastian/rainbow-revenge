@@ -21,15 +21,15 @@ export class DebugLog {
     }
 
     public static success(...args: any[]) {
-        this.log(TermColor.RED, "[ERROR]:", args)
+        this.log(TermColor.GREEN, "[SUCCESS]:", args)
     }
 
     public static warn(...args: any[]) {
-        this.log(TermColor.RED, "[ERROR]:", args)
+        this.log(TermColor.YELLOW, "[WARN]:", args)
     }
 
     public static info(...args: any[]) {
-        this.log(TermColor.RED, "[ERROR]:", args)
+        this.log(TermColor.BLUE, "[INFO]:", args)
     }
 
 }
