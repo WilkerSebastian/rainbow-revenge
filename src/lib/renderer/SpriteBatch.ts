@@ -38,27 +38,51 @@ export class SpriteBatch {
 
         const vao = gl.createVertexArray();
 
-        if (!vao) 
+        if (!vao) {
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao criar VAO em SpriteBatch.ts`));
+
             throw new Error("Failed to create VAO");
+
+        }
 
         this.vao = vao;
 
         const baseBuffer = gl.createBuffer();
 
-        if (!baseBuffer) 
+        if (!baseBuffer) {
+         
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao criar buffer base em SpriteBatch.ts`));
+
             throw new Error("Failed to create base buffer");
+
+        }
 
         const instanceBuffer = gl.createBuffer();
 
-        if (!instanceBuffer) 
+        if (!instanceBuffer) { 
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao criar instancia buffer em SpriteBatch.ts`));
+
             throw new Error("Failed to create instance buffer");
+
+        }   
 
         this.instanceBuffer = instanceBuffer;
 
         const indexBuffer = gl.createBuffer();
 
-        if (!indexBuffer) 
+        if (!indexBuffer) {
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao criar index buffer em SpriteBatch.ts`));
+
             throw new Error("Failed to create index buffer");
+
+        }
 
         gl.bindVertexArray(vao);
 
@@ -141,8 +165,14 @@ export class SpriteBatch {
         flash: number = 0
     ): void {
 
-        if (!this.camera) 
+        if (!this.camera)  {
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Begin deve ser chamado antes de draw`));
+
             throw new Error("SpriteBatch.begin must be called before draw");
+
+        }
 
         if (this.currentTexture === null) 
             this.currentTexture = texture;

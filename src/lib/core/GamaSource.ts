@@ -44,8 +44,14 @@ export class GamaSource {
             powerPreference: "high-performance",
         });
 
-        if (!gl)
-            throw new Error("WebGL2 is not supported");
+        if (!gl) { 
+            
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error("WebGL2 não é suportado pelo navegador"));
+
+            throw new Error("WebGL2 não é suportado pelo navegador");
+
+        }
 
         this.gl = gl;
 
@@ -104,12 +110,18 @@ export class GamaSource {
 
         this.rafId = requestAnimationFrame(this.loop);
 
+        if (import.meta.env.DEV)
+            import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Iniciando jogo com requestAnimation ${this.rafId}`));
+
     }
 
     stop(): void {
 
         if (!this.running)
             return;
+
+        if (import.meta.env.DEV)
+            import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Interrompendo jogo com requestAnimation ${this.rafId}`));
 
         this.running = false;
 
@@ -135,6 +147,9 @@ export class GamaSource {
 
         const width = this.canvas.clientWidth || window.innerWidth;
         const height = this.canvas.clientHeight || window.innerHeight;
+
+        if (import.meta.env.DEV)
+            import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Aconteceu rezise largura(${width}px) e altura(${height}px)`));
 
         if (this.canvas.width !== width || this.canvas.height !== height) {
             this.canvas.width = width;

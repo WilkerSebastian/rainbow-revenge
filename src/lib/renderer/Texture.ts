@@ -29,8 +29,14 @@ export class Texture {
 
         const glTexture = gl.createTexture();
 
-        if (!glTexture) 
+        if (!glTexture) {
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao criar textura`));
+
             throw new Error("Failed to create WebGL texture");
+
+        }
 
         this.glTexture = glTexture;
 
@@ -94,6 +100,10 @@ export class Texture {
             };
 
             image.onerror = () => {
+
+                if (import.meta.env.DEV)
+                    import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao carregar textura de ${url}`));
+
                 reject(new Error(`Failed to load texture: ${url}`));
             };
 

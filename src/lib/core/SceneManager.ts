@@ -27,6 +27,9 @@ export class SceneManager {
 
     register(name: string, factory: SceneFactory): void {
 
+        if (import.meta.env.DEV)
+            import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Registrando cena de nome ${name}`));
+
         this.factories.set(name, factory);
 
         this.cache.delete(name);
@@ -37,8 +40,14 @@ export class SceneManager {
 
         const factory = this.factories.get(name);
 
-        if (!factory)
+        if (!factory) {
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Tentativa de mudança cena(${name}) regristo`));
+
             throw new Error(`Scene not registered: ${name}`);
+
+        }
 
         let scene = this.cache.get(name);
 
@@ -53,6 +62,9 @@ export class SceneManager {
         this.game.setScene(scene);
 
         this.activeName = name;
+
+        if (import.meta.env.DEV)
+            import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Troca de cena para ${name}`));
 
         return scene;
 

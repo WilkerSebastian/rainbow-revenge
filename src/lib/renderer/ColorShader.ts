@@ -112,8 +112,14 @@ export class Shader {
 
         const shader = this.gl.createShader(type);
 
-        if (!shader) 
+        if (!shader)  {
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao criar shader ColorShaer`));
+
             throw new Error("Failed to create shader");
+
+        }
 
         this.gl.shaderSource(shader, source);
         this.gl.compileShader(shader);
@@ -124,12 +130,27 @@ export class Shader {
 
             this.gl.deleteShader(shader);
 
-            if (type === this.gl.VERTEX_SHADER) 
+            if (type === this.gl.VERTEX_SHADER) {
+
+                if (import.meta.env.DEV)
+                    import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao compilar vertex Shader ${info}`));
+
                 throw new Error(`Vertex shader compilation failed: ${info ?? ""}`);
+
+            }
             
 
-            if (type === this.gl.FRAGMENT_SHADER) 
+            if (type === this.gl.FRAGMENT_SHADER) {
+
+                if (import.meta.env.DEV)
+                    import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao compilar fragment Shader ${info}`));
+
                 throw new Error(`Fragment shader compilation failed: ${info ?? ""}`);
+
+            }
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao compilar shader ${info}`));
 
             throw new Error(`Shader compilation failed: ${info ?? ""}`);
 
@@ -146,9 +167,15 @@ export class Shader {
 
         const program = this.gl.createProgram();
 
-        if (!program) 
+        if (!program) {
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao criar programa WebGL`));
+
             throw new Error("Failed to create WebGL program");
         
+        }
+
         this.gl.attachShader(program, vertexShader);
         this.gl.attachShader(program, fragmentShader);
         this.gl.linkProgram(program);
@@ -158,6 +185,9 @@ export class Shader {
             const info = this.gl.getProgramInfoLog(program);
 
             this.gl.deleteProgram(program);
+
+            if (import.meta.env.DEV)
+                import("../debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao linkar programa WebGL ${info}`));
 
             throw new Error(`WebGL program linking failed: ${info ?? ""}`);
 
