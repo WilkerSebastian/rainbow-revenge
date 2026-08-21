@@ -5,6 +5,8 @@ import { createWhiteTexture } from "./lib/renderer/WhiteTexture";
 import { createCanvasFont } from "./lib/ui/CanvasFont";
 import { UIButton } from "./lib/ui/UIButton";
 import { UILabel } from "./lib/ui/UILabel";
+import { DebugBox } from "./scripts/DebugBox";
+import { setDebugDraw } from "./lib/debug/debug";
 
 const game = new GamaSource();
 
@@ -58,6 +60,16 @@ scenes.register("menu", (width, height) => {
 scenes.register("game", (width, height) => {
 
   const scene = new Scene(width, height);
+
+  if (import.meta.env.DEV) {
+
+    import("./lib/debug/DebugDraw").then(({ DebugDraw }) => {
+      setDebugDraw(new DebugDraw(game.gl));
+    });
+  
+    scene.add(new DebugBox());
+  
+  }
 
   const title = new UILabel();
   title.setFont(font);
