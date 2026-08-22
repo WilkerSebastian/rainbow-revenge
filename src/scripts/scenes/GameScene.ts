@@ -2,6 +2,7 @@ import { createWhiteTexture } from "../../lib/renderer/WhiteTexture";
 import { Scene } from "../../lib/scene/Scene";
 import { createCanvasFont } from "../../lib/ui/CanvasFont";
 import { game } from "../../main";
+import { Battlefield } from "../battle/Battlefield";
 import { CardBar } from "../cards/CardBar";
 
 export const GameScene = (width: number, height: number) => {
@@ -11,6 +12,18 @@ export const GameScene = (width: number, height: number) => {
     const font = createCanvasFont(game.gl);
 
     const scene = new Scene(width, height);
+
+    const battlefield = new Battlefield(scene, white, font);
+
+    battlefield.spawnUnit("Guerreiro", "ally", 1, 30, white);     
+    battlefield.spawnUnit("Arqueira", "ally", 2, 22, white);    
+    battlefield.spawnUnit("Unicornio", "ally", 3, 25, white);    
+
+    const boss = battlefield.spawnUnit("Chefe Tribal", "enemy", 3, 50, white);
+    boss.shield = 10; 
+
+    battlefield.spawnUnit("Guerreiro", "enemy", 2, 20, white);
+    battlefield.spawnUnit("Guerreiro", "enemy", 1, 35, white);
 
     const cardBar = new CardBar(white, font, {
         cardWidth: 100,
