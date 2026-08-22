@@ -1,9 +1,11 @@
 import { UIPanel } from "../../lib/ui/UIPanel";
 import type { Texture } from "../../lib/renderer/Texture";
+import type { BitmapFont } from "../../lib/ui/BitmapFont";
 import { CardSlot } from "./CardSlot";
+import { CardUI } from "./CardUI";
+import type { CardData } from "./CardData";
 
-export interface CardBarOptions {
-    slotCount?: number;
+export interface CardBarConfig {
     cardWidth?: number;
     cardHeight?: number;
     gap?: number;
@@ -14,49 +16,56 @@ export interface CardBarOptions {
 export class CardBar extends UIPanel {
 
     public readonly slots: CardSlot[] = [];
-    
-    private slotCount: number;
-    private slotWidth: number;
-    private slotHeight: number;
-    private gap: number;
-    private paddingX: number;
-    private paddingY: number;
+    public readonly slotCount = 8;
+
+    public cardWidth: number;
+    public cardHeight: number;
+    public gap: number;
+    public paddingX: number;
+    public paddingY: number;
+
+    private font: BitmapFont;
 
     constructor(
-        texture: Texture,
-        options: CardBarOptions = {},
-        onSlotClick?: (index: number) => void
+        whiteTexture: Texture,
+        font: BitmapFont,
+        config: CardBarConfig = {},
+        onSlotClick?: (slotIndex: number) => void
     ) {
 
         super();
-        
-        this.texture = texture;
 
-        this.slotCount = options.slotCount ?? 8;
-        this.slotWidth = options.cardWidth ?? 70;
-        this.slotHeight = options.cardHeight ?? 100;
-        this.gap = options.gap ?? 12;
-        this.paddingX = options.paddingX ?? 20;
-        this.paddingY = options.paddingY ?? 16;
+        this.texture = whiteTexture;
+        this.font = font;
+
+        this.cardWidth = config.cardWidth ?? 80;
+        this.cardHeight = config.cardHeight ?? 120;
+        this.gap = config.gap ?? 10;
+        this.paddingX = config.paddingX ?? 18;
+        this.paddingY = config.paddingY ?? 12;
 
         this.r = 0.08;
         this.g = 0.08;
         this.b = 0.12;
-        this.a = 0.85;
+        this.a = 0.90;
+
         this.zIndex = 10;
 
-        this.anchor("bottom-center", 0, -16);
+        const totalWidth = (this.slotCount * this.cardWidth) + ((this.slotCount - 1) * this.gap) + (this.paddingX * 2);
+
+        const totalHeight = this.cardHeight + (this.paddingY * 2);
+
+        this.setSize(totalWidth, totalHeight);
+
+        this.anchor("bottom-center", 0, -12);
 
         for (let i = 0; i < this.slotCount; i++) {
 
-            const slot = new CardSlot(i, texture);
-
-            slot.zIndex = this.zIndex + 1;
-            slot.setSize(this.slotWidth, this.slotHeight);
+            const slot = new CardSlot(i, whiteTexture, this.cardWidth, this.cardHeight);
 
             slot.onClick = () => {
 
-                if (onSlotClick) 
+                if (onSlotClick)
                     onSlotClick(i);
 
             };
@@ -65,45 +74,39 @@ export class CardBar extends UIPanel {
 
         }
 
-        this.recalculateBounds();
+    }
+
+    public setCard(slotIndex: number, cardData: CardData): CardUI | null {
+
+        if (slotIndex < 0 || slotIndex >= this.slotCount)
+            return null;
+
+        const slot = this.slots[slotIndex];
+
+        if (slot.currentCard)
+            slot.currentCard.destroy();
+
+        const cardUI = new CardUI(cardData, this.font, this.texture!, this.cardWidth, this.cardHeight);
+        cardUI.slot = slot;
+
+        slot.currentCard = cardUI;
+
+        if (this.scene)
+            this.scene.addUI(cardUI);
+
+        return cardUI;
 
     }
 
-    public setCardSize(width: number, height: number): void {
+    public removeCard(slotIndex: number): void {
 
-        this.slotWidth = width;
-        this.slotHeight = height;
+        const slot = this.slots[slotIndex];
 
-        for (const slot of this.slots)
-            slot.setSize(width, height);
+        if (slot && slot.currentCard) {
 
-        this.recalculateBounds();
-        this.layoutSlots();
+            slot.currentCard.destroy();
 
-    }
-
-    private recalculateBounds(): void {
-
-        const totalSlotsWidth = (this.slotCount * this.slotWidth) + ((this.slotCount - 1) * this.gap);
-
-        this.setSize(
-            totalSlotsWidth + (this.paddingX * 2),
-            this.slotHeight + (this.paddingY * 2)
-        );
-
-    }
-
-    private layoutSlots(): void {
-
-        const totalSlotsWidth = (this.slotCount * this.slotWidth) + ((this.slotCount - 1) * this.gap);
-        const startX = this.x - (totalSlotsWidth * 0.5) + (this.slotWidth * 0.5);
-
-        for (let i = 0; i < this.slots.length; i++) {
-
-            const slot = this.slots[i];
-
-            slot.x = startX + i * (this.slotWidth + this.gap);
-            slot.y = this.y;
+            slot.currentCard = null;
 
         }
 
@@ -111,7 +114,7 @@ export class CardBar extends UIPanel {
 
     override start(): void {
 
-        if (!this.scene) 
+        if (!this.scene)
             return;
 
         for (const slot of this.slots)
@@ -125,11 +128,30 @@ export class CardBar extends UIPanel {
         this.layoutSlots();
     }
 
+    private layoutSlots(): void {
+
+        const totalSlotsWidth = (this.slotCount * this.cardWidth) + ((this.slotCount - 1) * this.gap);
+
+        const startX = this.x - (totalSlotsWidth * 0.5) + (this.cardWidth * 0.5);
+
+        for (let i = 0; i < this.slots.length; i++) {
+            this.slots[i].x = startX + i * (this.cardWidth + this.gap);
+            this.slots[i].y = this.y;
+        }
+
+    }
+
     override destroy(): void {
 
-        for (const slot of this.slots)
+        for (const slot of this.slots) {
+
+            if (slot.currentCard)
+                slot.currentCard.destroy();
+
             slot.destroy();
-        
+
+        }
+
         super.destroy();
 
     }
