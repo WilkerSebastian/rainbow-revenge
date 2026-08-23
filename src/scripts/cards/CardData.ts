@@ -1,7 +1,7 @@
 import type { Texture } from "../../lib/renderer/Texture";
 
 export type UnitOwner = "warrior" | "archer" | "unicorn";
-export type CardRange = "Corpo a Corpo" | "Longo Alcance" | "Suporte" | "Global";
+export type CardRange = "Melee" | "Range" | "Support" | "Global";
 
 export interface CardColor {
     r: number;

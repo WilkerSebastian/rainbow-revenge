@@ -24,15 +24,15 @@ export class BattleScene extends Scene {
         this.battlefield = new Battlefield(this, white, font);
         this.turnManager = new GameTurnManager(this.battlefield);
 
-        this.battlefield.spawnUnit("Guerreiro", "ally", 1, 30, white);
-        this.battlefield.spawnUnit("Arqueira", "ally", 2, 22, white);
-        this.battlefield.spawnUnit("Unicornio", "ally", 3, 25, white);
+        this.battlefield.spawnUnit("Warrior", "ally", 1, 30, white);
+        this.battlefield.spawnUnit("Ranger", "ally", 2, 22, white);
+        this.battlefield.spawnUnit("Unicorn", "ally", 3, 25, white);
 
-        const boss = this.battlefield.spawnUnit("Chefe Tribal", "enemy", 3, 50, white);
+        const boss = this.battlefield.spawnUnit("Knight", "enemy", 3, 50, white);
         boss.shield = 10;
 
-        this.battlefield.spawnUnit("Guerreiro", "enemy", 2, 20, white);
-        this.battlefield.spawnUnit("Guerreiro", "enemy", 1, 35, white);
+        this.battlefield.spawnUnit("Warrior", "enemy", 2, 20, white);
+        this.battlefield.spawnUnit("Warrior", "enemy", 1, 35, white);
 
         this.cardBar = new CardBar(white, font, {
             cardWidth: 100,
@@ -49,26 +49,26 @@ export class BattleScene extends Scene {
 
         const cardOne = this.cardBar.setCard(0, {
             id: "c1",
-            name: "Corte",
+            name: "Slash",
             owner: "warrior",
-            range: "Corpo a Corpo",
-            description: "Causa 8 de dano na frente."
+            range: "Melee",
+            description: "Deal 8 damage to the front."
         });
 
         const cardTwo = this.cardBar.setCard(1, {
             id: "c2",
-            name: "Flecha",
+            name: "Arrow",
             owner: "archer",
-            range: "Longo Alcance",
-            description: "Causa 6 de dano a distancia."
+            range: "Range",
+            description: "Deal 6 ranged damage."
         });
 
         const cardThree = this.cardBar.setCard(2, {
             id: "c3",
-            name: "Cura",
+            name: "Healing",
             owner: "unicorn",
-            range: "Suporte",
-            description: "Restaura 5 de vida aliada."
+            range: "Support",
+            description: "Restore 5 health to an ally."
         });
 
         if (cardOne)

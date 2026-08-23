@@ -42,25 +42,13 @@ export class DiscardZone extends UIElement {
         this.drawRect(batch, left, top, w, h, bgR, bgG, bgB, 0.90);
         this.drawRectOutline(batch, left, top, w, h, 2, borderR, borderG, borderB, 1.0);
 
-        this.font.draw(batch, "DESCARTE", this.x, top + 14, {
+        this.font.draw(batch, "CEMETERY", this.x, top + 14, {
             scale: 0.50,
             align: "center",
             r: 0.9, g: 0.9, b: 0.95, a: 1
         });
 
-        this.font.draw(batch, "TÁTICO", this.x, top + 28, {
-            scale: 0.45,
-            align: "center",
-            r: 0.7, g: 0.7, b: 0.75, a: 1
-        });
-
-        this.font.draw(batch, `Cemitério: ${this.discardCount}`, this.x, top + 62, {
-            scale: 0.42,
-            align: "center",
-            r: 0.8, g: 0.8, b: 0.85, a: 1
-        });
-
-        this.font.draw(batch, "Próx. turno: 2 cartas", this.x, top + 85, {
+        this.font.draw(batch, "Next turn: 2 cards", this.x, top + 85, {
             scale: 0.35,
             align: "center",
             r: 0.4, g: 0.85, b: 0.5, a: 1
