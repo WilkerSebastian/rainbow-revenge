@@ -44,6 +44,10 @@ export abstract class UIElement extends GameObject {
 
     }
 
+    containsPoint(pointX: number, pointY: number): boolean {
+        return pointInRect(pointX, pointY, this.rect);
+    }
+
     anchor(preset: AnchorPreset, offsetX: number = 0, offsetY: number = 0): void {
 
         const values = getAnchorPreset(preset);
