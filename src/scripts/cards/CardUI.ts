@@ -13,6 +13,7 @@ export class CardUI extends UIElement {
     public slot: CardSlot | null = null;
 
     public isDragging = false;
+    public canBePlayed = true;
 
     private currentHoverOffset = 0;
     private targetHoverOffset = 0;
@@ -136,6 +137,9 @@ export class CardUI extends UIElement {
 
         this.drawRect(batch, innerX, innerY, innerW, innerH, 0.11, 0.12, 0.16, 1.0);
 
+        if (!this.canBePlayed)
+            this.drawRect(batch, innerX, innerY, innerW, innerH, 0.5, 0.1, 0.1, 0.55);
+
         const headerH = 18 * this.scaleY;
 
         this.drawRect(batch, innerX, innerY, innerW, headerH, theme.r * 0.35, theme.g * 0.35, theme.b * 0.35, 1.0);
@@ -182,6 +186,22 @@ export class CardUI extends UIElement {
                     r: 0.9, g: 0.9, b: 0.95, a: 0.95 
                 }
             );
+
+        if (!this.canBePlayed) {
+
+            this.font.draw(batch, "UNIT DEAD", innerX + (innerW * 0.5), innerY + (innerH * 0.45), {
+                scale: 0.48 * this.scaleX,
+                align: "center",
+                r: 1, g: 0.8, b: 0.8, a: 1
+            });
+
+            this.font.draw(batch, "DISCARD ONLY", innerX + (innerW * 0.5), innerY + (innerH * 0.60), {
+                scale: 0.40 * this.scaleX,
+                align: "center",
+                r: 1, g: 0.4, b: 0.4, a: 1
+            });
+            
+        }
 
     }
 

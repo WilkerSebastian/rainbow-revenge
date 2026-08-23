@@ -76,6 +76,28 @@ export class CardBar extends UIPanel {
 
     }
 
+    public findFirstEmptySlot(): number {
+
+        for (let i = 0; i < this.slotCount; i++)
+            if (!this.slots[i].currentCard)
+                return i;
+
+        return -1;
+
+    }
+
+    public countEmptySlots(): number {
+
+        let count = 0;
+
+        for (let i = 0; i < this.slotCount; i++)
+            if (!this.slots[i].currentCard)
+                count++;
+
+        return count;
+
+    }
+
     public setCard(slotIndex: number, cardData: CardData): CardUI | null {
 
         if (slotIndex < 0 || slotIndex >= this.slotCount)

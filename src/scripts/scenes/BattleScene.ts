@@ -6,6 +6,7 @@ import { CardBar } from "../cards/CardBar";
 import { DiscardZone } from "../cards/DiscardZone";
 import { GameResult, GameTurnManager } from "../manager/GameTurnManager";
 import type { CardUI } from "../cards/CardUI";
+import { generateCardForType, getAliveUnitTypes } from "../cards/CardFactory";
 
 export class BattleScene extends Scene {
 
@@ -49,6 +50,21 @@ export class BattleScene extends Scene {
 
         this.turnManager.onGameOver = (result: GameResult) => {
             this.handleGameOver(result);
+        };
+
+        this.turnManager.onNewTurn = (drawAmount: number) => {
+
+            this.drawCards(drawAmount);
+
+            this.syncCardPlayability();
+
+        };
+
+        this.turnManager.onEnemyAttack = (targetName: string, damage: number) => {
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Inimigo atacou ${targetName} com dano(${damage})`));
+        
         };
 
         const cardOne = this.cardBar.setCard(0, {
@@ -140,6 +156,64 @@ export class BattleScene extends Scene {
 
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Aconteceu game over: ${result}`));
+
+    }
+
+    private drawCards(amount: number): void {
+
+        const emptySlots = this.cardBar.countEmptySlots();
+
+        const actualDraw = Math.min(amount, emptySlots);
+
+        if (actualDraw <= 0)
+            return;
+
+        const allyUnits = this.battlefield.getAliveUnits("ally");
+        
+        const aliveTypes = getAliveUnitTypes(allyUnits);
+
+        if (aliveTypes.length === 0)
+            return;
+
+        for (let i = 0; i < actualDraw; i++) {
+
+            const randomIndex = Math.floor(Math.random() * aliveTypes.length);
+
+            const type = aliveTypes[randomIndex];
+            
+            const cardData = generateCardForType(type);
+
+            const slotIndex = this.cardBar.findFirstEmptySlot();
+
+            if (slotIndex === -1)
+                break;
+
+            const newCard = this.cardBar.setCard(slotIndex, cardData);
+
+            if (newCard)
+                this.attachCardEvents(newCard);
+
+        }
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Dadno ${actualDraw} cartas`));
+
+    }
+
+    private syncCardPlayability(): void {
+
+        for (const slot of this.cardBar.slots) {
+
+            if (!slot.currentCard)
+                continue;
+
+            const cardData = slot.currentCard.cardData;
+
+            const isAlive = this.turnManager.isUnitAliveForCard(cardData);
+
+            slot.currentCard.canBePlayed = isAlive;
+            
+        }
 
     }
 

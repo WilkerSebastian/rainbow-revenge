@@ -20,8 +20,11 @@ export class GameTurnManager {
     public nextTurnDrawBonus: number = 0;
     public lastDrawAmount: number = 1;
     public gameResult: GameResult = null;
+    public turnNumber: number = 1;
 
     public onGameOver: ((result: GameResult) => void) | null = null;
+    public onNewTurn: ((drawAmount: number) => void) | null = null;
+    public onEnemyAttack: ((targetName: string, damage: number) => void) | null = null;
 
     private timers = new TimerManager();
 
@@ -90,7 +93,7 @@ export class GameTurnManager {
             target.heal(effect.amount);
 
         if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Carta ${card.cardData.name} → ${target.unitName} (${effect.type} ${effect.amount})`));
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Carta ${card.cardData.name} -> ${target.unitName} (${effect.type} ${effect.amount})`));
 
         if (this.checkGameEnd())
             return true;
@@ -142,7 +145,7 @@ export class GameTurnManager {
         }
 
         return false;
-        
+
     }
 
     private endGame(result: GameResult): void {
@@ -182,6 +185,25 @@ export class GameTurnManager {
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Turno do Inimigo executando....`));
 
+        const target = TargetResolver.resolve(this.battlefield, "enemy", "enemy_front");
+
+        if (target) {
+
+            const damage = 6;
+
+            target.takeDamage(damage);
+
+            if (this.onEnemyAttack)
+                this.onEnemyAttack(target.unitName, damage);
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Ataque inimigo ${target.unitName} com dano ${damage}`));
+
+            if (this.checkGameEnd())
+                return;
+
+        }
+
         this.timers.schedule(1.5, () => {
             this.startNewTurn();
         });
@@ -193,6 +215,8 @@ export class GameTurnManager {
         if (this.gameResult !== null)
             return;
 
+        this.turnNumber++;
+
         this.lastDrawAmount = 1 + this.nextTurnDrawBonus;
 
         this.nextTurnDrawBonus = 0;
@@ -200,7 +224,7 @@ export class GameTurnManager {
         this.currentPhase = "player_action";
 
         if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Novo turno do jogador iniciado`));
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Novo turno ${this.turnNumber} do jogador iniciado`));
 
     }
 
