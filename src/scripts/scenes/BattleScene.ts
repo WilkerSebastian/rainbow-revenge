@@ -4,9 +4,10 @@ import { createCanvasFont } from "../../lib/ui/CanvasFont";
 import { Battlefield } from "../battle/Battlefield";
 import { CardBar } from "../cards/CardBar";
 import { DiscardZone } from "../cards/DiscardZone";
-import { GameResult, GameTurnManager } from "../manager/GameTurnManager";
+import { GameResult, GameTurnManager, TurnPhase } from "../manager/GameTurnManager";
 import type { CardUI } from "../cards/CardUI";
 import { generateCardForType, getAliveUnitTypes } from "../cards/CardFactory";
+import { GameOverlay } from "../ui/GameOverlay";
 
 export class BattleScene extends Scene {
 
@@ -14,6 +15,7 @@ export class BattleScene extends Scene {
     private readonly turnManager: GameTurnManager;
     private readonly cardBar: CardBar;
     private readonly discardZone: DiscardZone;
+    private readonly overlay: GameOverlay;
 
     constructor(width: number, height: number, gl: WebGL2RenderingContext) {
 
@@ -48,6 +50,9 @@ export class BattleScene extends Scene {
 
         this.addUI(this.discardZone);
 
+        this.overlay = new GameOverlay(white, font);
+        this.addUI(this.overlay);
+
         this.turnManager.onGameOver = (result: GameResult) => {
             this.handleGameOver(result);
         };
@@ -58,6 +63,10 @@ export class BattleScene extends Scene {
 
             this.syncCardPlayability();
 
+        };
+
+        this.turnManager.onPhaseChange = (phase: TurnPhase) => {
+            this.updatePhaseDisplay(phase);
         };
 
         this.turnManager.onEnemyAttack = (targetName: string, damage: number) => {
@@ -115,10 +124,48 @@ export class BattleScene extends Scene {
         if (cardThree)
             this.attachCardEvents(cardThree);
 
+        this.updatePhaseDisplay("player_action")
+
     }
 
     protected override onUpdate(dt: number): void {
+        
         this.turnManager.update(dt);
+
+        this.overlay.turnNumber = this.turnManager.turnNumber;
+    
+    }
+
+    private updatePhaseDisplay(phase: TurnPhase): void {
+        
+        switch (phase) {
+
+            case "player_action":
+
+                this.overlay.phaseText = "YOUR TURN";
+
+                break;
+
+            case "battle_resolution":
+
+                this.overlay.phaseText = "RESOLVING...";
+
+                break;
+
+            case "enemy_turn":
+
+                this.overlay.phaseText = "ENEMY TURN";
+
+                break;
+
+            case "game_over":
+
+                this.overlay.phaseText = "";
+
+                break;
+
+        }
+
     }
 
     private attachCardEvents(card: CardUI): void {
@@ -152,28 +199,36 @@ export class BattleScene extends Scene {
 
     }
 
-    private handleGameOver(result: GameResult): void {
-
-        if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Aconteceu game over: ${result}`));
-
-    }
-
     private drawCards(amount: number): void {
 
         const emptySlots = this.cardBar.countEmptySlots();
 
         const actualDraw = Math.min(amount, emptySlots);
 
-        if (actualDraw <= 0)
+        if (actualDraw <= 0) {
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Mão cheia, não é possível comprar cartas`));
+
             return;
+
+        }
 
         const allyUnits = this.battlefield.getAliveUnits("ally");
         
         const aliveTypes = getAliveUnitTypes(allyUnits);
 
-        if (aliveTypes.length === 0)
+        if (aliveTypes.length === 0) {
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Não há tipos de unidade vivos disponíveis para seleção`));
+
             return;
+
+        }
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Comprando ${actualDraw} carta(s) de tipos: ${aliveTypes.join(", ")}`));
 
         for (let i = 0; i < actualDraw; i++) {
 
@@ -190,13 +245,16 @@ export class BattleScene extends Scene {
 
             const newCard = this.cardBar.setCard(slotIndex, cardData);
 
-            if (newCard)
+            if (newCard) {
+
                 this.attachCardEvents(newCard);
 
-        }
+                if (import.meta.env.DEV)
+                    import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Comprou ${cardData.name} (${type}) para o slot ${slotIndex}`));
 
-        if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Dadno ${actualDraw} cartas`));
+            }
+
+        }
 
     }
 
@@ -210,10 +268,24 @@ export class BattleScene extends Scene {
             const cardData = slot.currentCard.cardData;
 
             const isAlive = this.turnManager.isUnitAliveForCard(cardData);
+            
+            const wasPlayable = slot.currentCard.canBePlayed;
 
             slot.currentCard.canBePlayed = isAlive;
+
+            if (import.meta.env.DEV && wasPlayable !== isAlive)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`O estado da carta ${cardData.name} foi alterada.: ${wasPlayable} -> ${isAlive}`));
             
         }
+
+    }
+
+    private handleGameOver(result: GameResult): void {
+
+        this.overlay.showResult(result);
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Scene received game over: ${result}`));
 
     }
 

@@ -25,6 +25,7 @@ export class GameTurnManager {
     public onGameOver: ((result: GameResult) => void) | null = null;
     public onNewTurn: ((drawAmount: number) => void) | null = null;
     public onEnemyAttack: ((targetName: string, damage: number) => void) | null = null;
+    public onPhaseChange: ((phase: TurnPhase) => void) | null = null;
 
     private timers = new TimerManager();
 
@@ -51,7 +52,7 @@ export class GameTurnManager {
 
         const unit = this.battlefield.getUnit("ally", slotIndex);
 
-        return unit !== undefined && unit.hp > 0;
+        return unit !== undefined && !unit.isDead;
 
     }
 
@@ -77,28 +78,52 @@ export class GameTurnManager {
 
     public playCard(card: CardUI): boolean {
 
-        if (!this.canPlayCard(card.cardData))
+        if (!this.canPlayCard(card.cardData)) {
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Tentativa uso carta invalida ${card.cardData.name}`));
+
             return false;
+
+        }
 
         const effect = card.cardData.effect;
         const target = TargetResolver.resolve(this.battlefield, "ally", effect.target);
 
-        if (!target)
+        if (!target) { 
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Nenhum alvo válido para a carta ${card.cardData.name}`));
+
             return false;
 
-        if (effect.type === "damage")
+        }
+
+        if (effect.type === "damage") {
+            
             target.takeDamage(effect.amount);
 
-        else if (effect.type === "heal")
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Jogador usou ${card.cardData.name} com dano ${effect.amount} contra ${target.unitName} (HP: ${target.hp}/${target.maxHp})`));
+
+        }
+        else if (effect.type === "heal") {
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Jogador usou ${card.cardData.name} que cura ${effect.amount} HP para ${target.unitName} (HP: ${target.hp}/${target.maxHp})`));
+
             target.heal(effect.amount);
 
-        if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Carta ${card.cardData.name} -> ${target.unitName} (${effect.type} ${effect.amount})`));
+        }
 
         if (this.checkGameEnd())
             return true;
 
-        this.advanceTurn();
+        this.setPhase("battle_resolution");
+
+        this.timers.schedule(1.0, () => {
+            this.executeEnemyTurn();
+        });
 
         return true;
 
@@ -118,9 +143,22 @@ export class GameTurnManager {
         this.discardCount++;
         this.nextTurnDrawBonus = 1;
 
-        this.advanceTurn();
+        this.setPhase("battle_resolution");
+
+        this.timers.schedule(1.0, () => {
+            this.executeEnemyTurn();
+        });
 
         return true
+
+    }
+
+    private setPhase(phase: TurnPhase): void {
+
+        this.currentPhase = phase;
+
+        if (this.onPhaseChange)
+            this.onPhaseChange(phase);
 
     }
 
@@ -152,7 +190,7 @@ export class GameTurnManager {
     
         this.gameResult = result;
 
-        this.currentPhase = "game_over";
+        this.setPhase("game_over");
 
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Fim de jogo ${result}`));
@@ -162,25 +200,12 @@ export class GameTurnManager {
     
     }
 
-    private advanceTurn(): void {
-
-        this.currentPhase = "battle_resolution";
-
-        if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Iniciando fase de resolução da batalha...`));
-
-        this.timers.schedule(1.5, () => {
-            this.executeEnemyTurn();
-        });
-
-    }
-
     private executeEnemyTurn(): void {
 
         if (this.gameResult !== null)
             return;
 
-        this.currentPhase = "enemy_turn";
+        this.setPhase("enemy_turn");
 
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Turno do Inimigo executando....`));
@@ -202,7 +227,9 @@ export class GameTurnManager {
             if (this.checkGameEnd())
                 return;
 
-        }
+        } 
+        else if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Inimigo não achou alvo válido`));
 
         this.timers.schedule(1.5, () => {
             this.startNewTurn();
@@ -221,10 +248,13 @@ export class GameTurnManager {
 
         this.nextTurnDrawBonus = 0;
 
-        this.currentPhase = "player_action";
+        this.setPhase("player_action");
 
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Novo turno ${this.turnNumber} do jogador iniciado`));
+
+        if (this.onNewTurn)
+            this.onNewTurn(this.lastDrawAmount);
 
     }
 

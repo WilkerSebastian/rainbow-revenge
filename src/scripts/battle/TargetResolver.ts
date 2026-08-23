@@ -12,24 +12,47 @@ export class TargetResolver {
 
         const enemySide: UnitSide = casterSide === "ally" ? "enemy" : "ally";
 
+        let target: Unit | null = null;
+
         switch (rule) {
 
             case "enemy_front":
-                return battlefield.getFrontUnit(enemySide);
+                target = battlefield.getFrontUnit(enemySide);
+
+                break;
 
             case "enemy_back":
-                return battlefield.getBackUnit(enemySide);
+                target = battlefield.getBackUnit(enemySide);
+
+                break;
 
             case "enemy_middle":
-                return battlefield.getMiddleUnit(enemySide);
+                target = battlefield.getMiddleUnit(enemySide);
+
+                break;
 
             case "ally_lowest_hp":
-                return battlefield.getLowestHpAlly(casterSide);
+                target = battlefield.getLowestHpAlly(casterSide);
+
+                break;
 
             default:
-                return null;
+                target = null;
                 
         }
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => {
+
+                if (target)
+                    DebugLog.info(`${casterSide} usou ${rule} -> ${target.unitName}`);
+
+                else
+                    DebugLog.warn(`${casterSide} usou ${rule} -> sem alvo válido`);
+            
+            });
+
+        return target;
 
     }
 

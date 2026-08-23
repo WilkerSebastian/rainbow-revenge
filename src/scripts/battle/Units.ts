@@ -1,6 +1,7 @@
 import { GameObject } from "../../lib/gs/GameObject";
 import type { SpriteBatch } from "../../lib/renderer/SpriteBatch";
 import type { Texture } from "../../lib/renderer/Texture";
+import { Cooldown } from "../../lib/time/Cooldown";
 import type { BitmapFont } from "../../lib/ui/BitmapFont";
 
 export type UnitSide = "ally" | "enemy";
@@ -20,6 +21,9 @@ export class Unit extends GameObject {
 
     private width: number
     private height: number
+
+    private flashCooldown = new Cooldown(0.3);
+    private isFlashing = false;
 
     constructor(
         unitName: string,
@@ -54,12 +58,26 @@ export class Unit extends GameObject {
     }
 
     override update(_dt: number): void {
+        
         this.updatePosition();
+    
+        if (this.isFlashing) {
+
+            this.flashCooldown.update(_dt);
+
+            if (this.flashCooldown.isReady)
+                this.isFlashing = false;
+
+        }
+
     }
 
     public takeDamage(amount: number): void {
 
         let remaining = amount;
+
+        const oldHp = this.hp;
+        const oldShield = this.shield;
 
         if (this.shield > 0) {
 
@@ -76,7 +94,24 @@ export class Unit extends GameObject {
 
         if (this.hp <= 0)
             this.hp = 0;
-            
+
+        this.isFlashing = true;
+
+        this.flashCooldown.trigger();
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => {
+
+                const shieldLog = oldShield > 0 ? ` (shield: ${oldShield} → ${this.shield})` : "";
+
+                DebugLog.warn(`${this.unitName} sofreu ${amount} de dano: HP ${oldHp} -> ${this.hp}${shieldLog}`);
+
+            });
+
+        if (import.meta.env.DEV)
+            if (this.hp <= 0 && oldHp > 0)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`${this.unitName} já está morta`));
+
     }
 
     public heal(amount: number): void {
@@ -84,8 +119,13 @@ export class Unit extends GameObject {
         if (this.isDead)
             return;
 
+        const oldHp = this.hp;
+
         this.hp = Math.min(this.maxHp, this.hp + amount);
-        
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`${this.unitName} curado ${amount} HP: ${oldHp} -> ${this.hp}`));
+
     }
 
     public updatePosition(): void {
@@ -125,6 +165,14 @@ export class Unit extends GameObject {
 
     override draw(batch: SpriteBatch): void {
 
+        if (this.isDead) {
+
+            this.drawDeadUnit(batch);
+
+            return;
+
+        }
+
         const w = this.width;
         const h = this.height;
 
@@ -134,13 +182,16 @@ export class Unit extends GameObject {
         const tintG = this.side === "ally" ? 0.65 : 0.25;
         const tintB = this.side === "ally" ? 0.90 : 0.25;
 
+        const flashValue = this.isFlashing ? 1.0 : 0.0;
+
         batch.draw(
             this.texture,
             this.x, this.y,
             w, h,
             0, 0, 1, 1,
             0,
-            tintR, tintG, tintB, 1.0
+            tintR, tintG, tintB, 1.0,
+            flashValue
         );
 
         const hudY = top - 24;
@@ -175,6 +226,30 @@ export class Unit extends GameObject {
                 align: "center",
                 r: 0.4, g: 0.75, b: 1.0, a: 1
             });
+
+    }
+
+    private drawDeadUnit(batch: SpriteBatch): void {
+
+        const w = this.width;
+        const h = this.height;
+
+        const top = this.y - h * 0.5;
+
+        batch.draw(
+            this.texture,
+            this.x, this.y,
+            w, h,
+            0, 0, 1, 1,
+            0,
+            0.15, 0.15, 0.15, 0.3
+        );
+
+        this.font.draw(batch, "DEAD", this.x, top - 12, {
+            scale: 0.40,
+            align: "center",
+            r: 0.6, g: 0.2, b: 0.2, a: 0.8
+        });
 
     }
 

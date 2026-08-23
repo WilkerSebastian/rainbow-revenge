@@ -13,11 +13,13 @@ out vec4 fragColor;
 void main() {
 
     vec4 texColor = texture(u_texture, v_uv);
-
+    
+    vec4 baseColor = texColor * v_color;
+    
     float flash = clamp(v_flash + u_flash, 0.0, 1.0);
-
-    vec3 rgb = mix(texColor.rgb, vec3(texColor.a), flash);
-
-    fragColor = vec4(rgb, texColor.a) * v_color;
+    
+    vec4 flashColor = vec4(baseColor.a, baseColor.a, baseColor.a, baseColor.a);
+    
+    fragColor = mix(baseColor, flashColor, flash);
 
 }

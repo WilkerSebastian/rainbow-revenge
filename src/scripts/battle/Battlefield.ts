@@ -37,9 +37,14 @@ export class Battlefield {
 
     public getAliveUnits(side: UnitSide): Unit[] {
 
-        return this.units
+        const alive = this.units
             .filter(u => u.side === side && !u.isDead)
             .sort((a, b) => a.slotIndex - b.slotIndex);
+
+        if (import.meta.env.DEV && alive.length === 0)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Sem cartas ativas no campo(${side})`));
+
+        return alive;
 
     }
 
