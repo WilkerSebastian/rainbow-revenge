@@ -3,7 +3,8 @@ import type { SpriteBatch } from "../../lib/renderer/SpriteBatch";
 import type { Texture } from "../../lib/renderer/Texture";
 import type { BitmapFont } from "../../lib/ui/BitmapFont";
 import type { CardSlot } from "./CardSlot";
-import { CardData, UNIT_THEME_COLORS } from "./CardData";
+import { UNIT_THEME_COLORS } from "./CardData";
+import type { CardData } from './CardData'
 
 export class CardUI extends UIElement {
 

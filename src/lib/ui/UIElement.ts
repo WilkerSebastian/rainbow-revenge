@@ -6,7 +6,8 @@ import {
 } from "../math/collision/Collision2D";
 import type { Rect } from "../math/collision/Collision2D";
 import type { SpriteBatch } from "../renderer/SpriteBatch";
-import { AnchorPreset, getAnchorPreset } from "./UIAnchor";
+import { getAnchorPreset } from "./UIAnchor";
+import type { AnchorPreset } from "./UIAnchor"
 
 export abstract class UIElement extends GameObject {
 

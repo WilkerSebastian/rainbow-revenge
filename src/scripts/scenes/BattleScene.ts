@@ -4,7 +4,8 @@ import { createCanvasFont } from "../../lib/ui/CanvasFont";
 import { Battlefield } from "../battle/Battlefield";
 import { CardBar } from "../cards/CardBar";
 import { DiscardZone } from "../cards/DiscardZone";
-import { GameResult, GameTurnManager, TurnPhase } from "../manager/GameTurnManager";
+import { GameTurnManager } from "../manager/GameTurnManager";
+import type { GameResult, TurnPhase } from "../manager/GameTurnManager"
 import type { CardUI } from "../cards/CardUI";
 import { generateCardForType, getAliveUnitTypes } from "../cards/CardFactory";
 import { GameOverlay } from "../ui/GameOverlay";

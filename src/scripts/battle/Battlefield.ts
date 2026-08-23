@@ -1,7 +1,8 @@
 import type { Scene } from "../../lib/scene/Scene";
 import type { Texture } from "../../lib/renderer/Texture";
 import type { BitmapFont } from "../../lib/ui/BitmapFont";
-import { Unit, UnitSide } from "./Units";
+import { Unit } from "./Units";
+import type { UnitSide } from "./Units"
 
 export class Battlefield {
 

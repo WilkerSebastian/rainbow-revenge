@@ -1,7 +1,7 @@
 import { TimerManager } from "../../lib/time/TimeManager";
 import { Battlefield } from "../battle/Battlefield";
 import { TargetResolver } from "../battle/TargetResolver";
-import { CardData } from "../cards/CardData";
+import type { CardData } from "../cards/CardData";
 import { CardUI } from "../cards/CardUI";
 
 export type TurnPhase =
