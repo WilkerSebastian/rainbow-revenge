@@ -3,6 +3,9 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import htmlMinifier from 'vite-plugin-html-minifier-terser'
 import glsl from 'vite-plugin-glsl'
 import * as roadrollerModule from 'roadroller'
+import fs from 'node:fs'
+import path from 'node:path'
+
 const Packer = (roadrollerModule as any).Packer || (roadrollerModule as any).default?.Packer || (roadrollerModule as any).default
 
 function Logger(): Plugin {
@@ -21,7 +24,6 @@ function roadrollerPlugin(): Plugin {
     return {
         name: 'vite-plugin-roadroller',
         apply: 'build',
-        enforce: 'post',
         async generateBundle(_, bundle) {
 
             for (const fileName in bundle) {
@@ -39,7 +41,7 @@ function roadrollerPlugin(): Plugin {
                     ]
                     
                     const packer = new Packer(inputs, {})
-
+                    
                     await packer.optimize()
                     
                     const makeBuild = packer.makeBuild ? packer.makeBuild.bind(packer) : (packer as any).makeDecoder?.bind(packer)
@@ -52,10 +54,107 @@ function roadrollerPlugin(): Plugin {
                     chunk.code = `${firstLine}\n${secondLine}`
 
                 }
-                
+
             }
 
         },
+    }
+}
+
+function js13kPackerPlugin(): Plugin {
+    return {
+        name: 'js13k-packer',
+        apply: 'build',
+        async closeBundle() {
+
+            const rootDir = process.cwd()
+
+            const distDir = path.join(rootDir, 'dist')
+
+            const zipFile = path.join(distDir, 'game.zip')
+
+            const indexHtml = Bun.file(path.join(distDir, 'index.html'))
+
+            if (!(await indexHtml.exists())) 
+                return
+
+            console.log('\n[JS13k] Gerando arquivo .zip...')
+
+            if (fs.existsSync(zipFile))
+                fs.unlinkSync(zipFile)
+
+            let success = false
+
+            try {
+
+                const ect = Bun.spawnSync({
+                    cmd: ['ect', '-9', '-strip', '-zip', zipFile, 'index.html'],
+                    cwd: distDir,
+                    stdout: 'ignore',
+                    stderr: 'ignore',
+                })
+
+                if (ect.success) {
+
+                    console.log('Comprimido com sucesso utilizando ECT (-9 -strip)')
+
+                    success = true
+
+                }
+
+            } catch {}
+
+            if (!success) {
+
+                try {
+
+                    const advzip = Bun.spawnSync({
+                        cmd: ['advzip', '-a', '-4', '-i', '100', zipFile, 'index.html'],
+                        cwd: distDir,
+                        stdout: 'ignore',
+                        stderr: 'ignore',
+                    })
+
+                    if (advzip.success) {
+
+                        console.log('Comprimido com sucesso utilizando Advzip (-4)')
+
+                        success = true
+
+                    }
+
+                } catch {
+                    console.warn('Nem ECT nem Advzip foram encontrados no PATH do sistema.')
+                }
+
+            }
+
+            const zipBunFile = Bun.file(zipFile)
+
+            if (success && (await zipBunFile.exists())) {
+
+                const size = zipBunFile.size
+
+                const LIMIT = 13312
+
+                const remaining = LIMIT - size
+
+                const percentage = ((size / LIMIT) * 100).toFixed(2)
+
+
+                console.log(`Pacote final: game.zip`)
+
+                console.log(`Tamanho do ZIP: ${size} / ${LIMIT} bytes (${percentage}%)`)
+
+                if (size <= LIMIT)
+                    console.log(`\x1b[32mAPROVADO! Margem restante: ${remaining} bytes\x1b[0m`)
+
+                else
+                    console.log(`\x1b[31mREPROVADO! Excedeu em ${Math.abs(remaining)} bytes\x1b[0m`)
+
+            }
+
+        }
     }
 }
 
@@ -82,7 +181,8 @@ export default defineConfig({
             watch: true,
             root: '/'
         }),
-        Logger()
+        Logger(),
+        js13kPackerPlugin()
     ],
     build: {
         modulePreload: {
