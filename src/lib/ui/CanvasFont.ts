@@ -17,6 +17,8 @@ export function createCanvasFont(
 ): BitmapFont {
     
     const fontSize = options.fontSize ?? 24;
+
+    const fontFamily = options.fontFamily ?? "monospace";
     
     const characters = options.characters ?? " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
     
@@ -33,10 +35,16 @@ export function createCanvasFont(
 
     const ctx = canvas.getContext("2d");
 
-    if (!ctx)
+    if (!ctx) {
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Falha ao criar canvas na fonte`));
+
         throw new Error("Failed to create 2D context");
 
-    ctx.font = `${fontSize}px monospace`;
+    }
+
+    ctx.font = `${fontSize}px ${fontFamily}`;
     ctx.textBaseline = "top";
     ctx.fillStyle = "#fff";
 
