@@ -4,6 +4,7 @@ import { createCanvasFont } from "../../lib/ui/CanvasFont";
 import { game } from "../../main";
 import { Battlefield } from "../battle/Battlefield";
 import { CardBar } from "../cards/CardBar";
+import { GameTurnManager } from "../manager/GameTurnManager";
 
 export const GameScene = (width: number, height: number) => {
 
@@ -14,6 +15,8 @@ export const GameScene = (width: number, height: number) => {
     const scene = new Scene(width, height);
 
     const battlefield = new Battlefield(scene, white, font);
+
+    const turnManager = new GameTurnManager(battlefield);
 
     battlefield.spawnUnit("Guerreiro", "ally", 1, 30, white);     
     battlefield.spawnUnit("Arqueira", "ally", 2, 22, white);    
@@ -30,6 +33,7 @@ export const GameScene = (width: number, height: number) => {
         cardHeight: 180,
         gap: 16
     });
+
     scene.addUI(cardBar);
 
     cardBar.setCard(0, {
@@ -54,6 +58,36 @@ export const GameScene = (width: number, height: number) => {
         owner: "unicorn",
         range: "Suporte",
         description: "Restaura 5 de vida aliada."
+    });
+
+    cardBar.slots.forEach(slot => {
+
+        if (slot.currentCard) {
+
+            slot.currentCard.onDragEnd = (card, targetX, targetY) => {
+
+                const isDiscardZone = targetX > width - 160 && targetY > height - 160;
+
+                if (isDiscardZone) {
+
+                    turnManager.discardCard(card);
+
+                    cardBar.removeCard(slot.slotIndex);
+
+                } 
+                else {
+                    
+                    const success = turnManager.playCard(card, targetX, targetY);
+
+                    if (success)
+                        cardBar.removeCard(slot.slotIndex);
+
+                }
+
+            };
+
+        }
+
     });
 
     return scene;
