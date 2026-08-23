@@ -46,13 +46,47 @@ export class Unit extends GameObject {
         this.height = 80;
 
         this.updatePosition();
-    
+
     }
-    
+
+    get isDead(): boolean {
+        return this.hp <= 0;
+    }
+
     override update(_dt: number): void {
         this.updatePosition();
     }
 
+    public takeDamage(amount: number): void {
+
+        let remaining = amount;
+
+        if (this.shield > 0) {
+
+            const shieldDamage = Math.min(this.shield, remaining);
+
+            this.shield -= shieldDamage;
+
+            remaining -= shieldDamage;
+
+        }
+
+        if (remaining > 0)
+            this.hp -= remaining;
+
+        if (this.hp <= 0)
+            this.hp = 0;
+            
+    }
+
+    public heal(amount: number): void {
+
+        if (this.isDead)
+            return;
+
+        this.hp = Math.min(this.maxHp, this.hp + amount);
+        
+    }
 
     public updatePosition(): void {
 
@@ -86,14 +120,14 @@ export class Unit extends GameObject {
 
         this.x = direction * distance;
         this.y = -camera.height * 0.05;
-    
+
     }
 
     override draw(batch: SpriteBatch): void {
 
         const w = this.width;
         const h = this.height;
-        
+
         const top = this.y - h * 0.5;
 
         const tintR = this.side === "ally" ? 0.25 : 0.85;
@@ -165,5 +199,5 @@ export class Unit extends GameObject {
             r, g, b, a
         );
     }
-    
+
 }

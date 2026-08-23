@@ -3,6 +3,12 @@ import type { Texture } from "../../lib/renderer/Texture";
 export type UnitOwner = "warrior" | "archer" | "unicorn";
 export type CardRange = "Melee" | "Range" | "Support" | "Global";
 
+export type TargetRule =
+    | "enemy_front"
+    | "enemy_back"
+    | "enemy_middle"
+    | "ally_lowest_hp";
+
 export interface CardColor {
     r: number;
     g: number;
@@ -23,4 +29,11 @@ export interface CardData {
     description: string;
     cost?: number;
     illustration?: Texture;
+    effect: CardEffect;
+}
+
+export interface CardEffect {
+    type: "damage" | "heal";
+    amount: number;
+    target: TargetRule;
 }

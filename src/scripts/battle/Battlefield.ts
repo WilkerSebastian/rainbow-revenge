@@ -22,7 +22,9 @@ export class Battlefield {
     ): Unit {
 
         const unit = new Unit(name, side, slotIndex, maxHp, texture, this.whiteTexture, this.font);
+
         this.units.push(unit);
+
         this.scene.add(unit);
 
         return unit;
@@ -31,6 +33,60 @@ export class Battlefield {
 
     public getUnit(side: UnitSide, slotIndex: number): Unit | undefined {
         return this.units.find(u => u.side === side && u.slotIndex === slotIndex);
+    }
+
+    public getAliveUnits(side: UnitSide): Unit[] {
+
+        return this.units
+            .filter(u => u.side === side && !u.isDead)
+            .sort((a, b) => a.slotIndex - b.slotIndex);
+
+    }
+
+    public getFrontUnit(side: UnitSide): Unit | null {
+
+        const alive = this.getAliveUnits(side);
+
+        return alive.length > 0 ? alive[0] : null;
+
+    }
+
+    public getBackUnit(side: UnitSide): Unit | null {
+
+        const alive = this.getAliveUnits(side);
+
+        return alive.length > 0 ? alive[alive.length - 1] : null;
+
+    }
+
+    public getMiddleUnit(side: UnitSide): Unit | null {
+
+        const alive = this.getAliveUnits(side);
+
+        if (alive.length === 0)
+            return null;
+
+        const midIndex = Math.floor((alive.length - 1) / 2);
+
+        return alive[midIndex];
+
+    }
+
+    public getLowestHpAlly(side: UnitSide): Unit | null {
+
+        const alive = this.getAliveUnits(side).filter(u => u.hp < u.maxHp);
+
+        if (alive.length === 0)
+            return null;
+
+        return alive.reduce((lowest, current) =>
+            current.hp < lowest.hp ? current : lowest
+        );
+        
+    }
+
+    public hasAliveUnit(side: UnitSide): boolean {
+        return this.getAliveUnits(side).length > 0;
     }
 
 }

@@ -4,7 +4,7 @@ import { createCanvasFont } from "../../lib/ui/CanvasFont";
 import { Battlefield } from "../battle/Battlefield";
 import { CardBar } from "../cards/CardBar";
 import { DiscardZone } from "../cards/DiscardZone";
-import { GameTurnManager } from "../manager/GameTurnManager";
+import { GameResult, GameTurnManager } from "../manager/GameTurnManager";
 import type { CardUI } from "../cards/CardUI";
 
 export class BattleScene extends Scene {
@@ -47,12 +47,21 @@ export class BattleScene extends Scene {
 
         this.addUI(this.discardZone);
 
+        this.turnManager.onGameOver = (result: GameResult) => {
+            this.handleGameOver(result);
+        };
+
         const cardOne = this.cardBar.setCard(0, {
             id: "c1",
             name: "Slash",
             owner: "warrior",
             range: "Melee",
-            description: "Deal 8 damage to the front."
+            description: "Deal 8 damage to the front.",
+            effect: {
+                type: "damage",
+                amount: 8,
+                target: "enemy_front"
+            }
         });
 
         const cardTwo = this.cardBar.setCard(1, {
@@ -60,7 +69,12 @@ export class BattleScene extends Scene {
             name: "Arrow",
             owner: "archer",
             range: "Range",
-            description: "Deal 6 ranged damage."
+            description: "Deal 6 ranged damage.",
+            effect: {
+                type: "damage",
+                amount: 6,
+                target: "enemy_back"
+            }
         });
 
         const cardThree = this.cardBar.setCard(2, {
@@ -68,7 +82,12 @@ export class BattleScene extends Scene {
             name: "Healing",
             owner: "unicorn",
             range: "Support",
-            description: "Restore 5 health to an ally."
+            description: "Restore 5 health to an ally.",
+            effect: {
+                type: "heal",
+                amount: 5,
+                target: "ally_lowest_hp"
+            }
         });
 
         if (cardOne)
@@ -101,7 +120,7 @@ export class BattleScene extends Scene {
 
             }
 
-            const played = this.turnManager.playCard(draggedCard, targetX, targetY);
+            const played = this.turnManager.playCard(draggedCard);
 
             if (played)
                 this.removeCardFromUI(draggedCard);
@@ -114,6 +133,13 @@ export class BattleScene extends Scene {
 
         if (card.slot)
             this.cardBar.removeCard(card.slot.slotIndex);
+
+    }
+
+    private handleGameOver(result: GameResult): void {
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Aconteceu game over: ${result}`));
 
     }
 

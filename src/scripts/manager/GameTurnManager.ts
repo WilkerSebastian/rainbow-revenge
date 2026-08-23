@@ -1,9 +1,16 @@
 import { TimerManager } from "../../lib/time/TimeManager";
 import { Battlefield } from "../battle/Battlefield";
+import { TargetResolver } from "../battle/TargetResolver";
 import { CardData } from "../cards/CardData";
 import { CardUI } from "../cards/CardUI";
 
-export type TurnPhase = "player_action" | "battle_resolution" | "enemy_turn";
+export type TurnPhase =
+    | "player_action"
+    | "battle_resolution"
+    | "enemy_turn"
+    | "game_over";
+
+export type GameResult = "victory" | "defeat" | null;
 
 export class GameTurnManager {
 
@@ -12,6 +19,9 @@ export class GameTurnManager {
     public discardCount: number = 0;
     public nextTurnDrawBonus: number = 0;
     public lastDrawAmount: number = 1;
+    public gameResult: GameResult = null;
+
+    public onGameOver: ((result: GameResult) => void) | null = null;
 
     private timers = new TimerManager();
 
@@ -24,7 +34,7 @@ export class GameTurnManager {
     }
 
     public isUnitAliveForCard(cardData: CardData): boolean {
-        
+
         const slotMap: Record<string, number> = {
             warrior: 1,
             archer: 2,
@@ -33,43 +43,70 @@ export class GameTurnManager {
 
         const slotIndex = slotMap[cardData.owner];
 
-        if (slotIndex === undefined) 
+        if (slotIndex === undefined)
             return false;
 
         const unit = this.battlefield.getUnit("ally", slotIndex);
-        
+
         return unit !== undefined && unit.hp > 0;
 
     }
 
-    public playCard(card: CardUI, targetX: number, targetY: number): boolean {
+    public canPlayCard(cardData: CardData): boolean {
 
         if (this.currentPhase !== "player_action")
             return false;
 
-        const canPlay = this.isUnitAliveForCard(card.cardData);
-
-        if (!canPlay) {
-
-            if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`A tropa ${card.cardData.owner} está morta, carta só pode ser descartada`));
-
+        if (this.gameResult !== null)
             return false;
 
-        }
+        if (!this.isUnitAliveForCard(cardData))
+            return false;
+
+        const effect = cardData.effect;
+
+        if (!TargetResolver.hasValidTarget(this.battlefield, "ally", effect.target))
+            return false;
+
+        return true;
+
+    }
+
+    public playCard(card: CardUI): boolean {
+
+        if (!this.canPlayCard(card.cardData))
+            return false;
+
+        const effect = card.cardData.effect;
+        const target = TargetResolver.resolve(this.battlefield, "ally", effect.target);
+
+        if (!target)
+            return false;
+
+        if (effect.type === "damage")
+            target.takeDamage(effect.amount);
+
+        else if (effect.type === "heal")
+            target.heal(effect.amount);
 
         if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Carta ${card.cardData.name} jogada nas coordenadas (${targetX}, ${targetY})`));
-    
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Carta ${card.cardData.name} → ${target.unitName} (${effect.type} ${effect.amount})`));
+
+        if (this.checkGameEnd())
+            return true;
+
         this.advanceTurn();
 
         return true;
-    
+
     }
 
     public discardCard(card: CardUI): boolean {
 
-        if (this.currentPhase !== "player_action") 
+        if (this.currentPhase !== "player_action")
+            return false;
+
+        if (this.gameResult !== null)
             return false;
 
         if (import.meta.env.DEV)
@@ -81,6 +118,44 @@ export class GameTurnManager {
         this.advanceTurn();
 
         return true
+
+    }
+
+    private checkGameEnd(): boolean {
+
+        if (!this.battlefield.hasAliveUnit("enemy")) {
+
+            this.endGame("victory");
+
+            return true;
+
+        }
+
+        const unicorn = this.battlefield.getUnit("ally", 3);
+
+        if (unicorn && unicorn.isDead) {
+
+            this.endGame("defeat");
+
+            return true;
+
+        }
+
+        return false;
+        
+    }
+
+    private endGame(result: GameResult): void {
+    
+        this.gameResult = result;
+
+        this.currentPhase = "game_over";
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Fim de jogo ${result}`));
+
+        if (this.onGameOver)
+            this.onGameOver(result);
     
     }
 
@@ -99,6 +174,9 @@ export class GameTurnManager {
 
     private executeEnemyTurn(): void {
 
+        if (this.gameResult !== null)
+            return;
+
         this.currentPhase = "enemy_turn";
 
         if (import.meta.env.DEV)
@@ -111,6 +189,9 @@ export class GameTurnManager {
     }
 
     public startNewTurn(): void {
+
+        if (this.gameResult !== null)
+            return;
 
         this.lastDrawAmount = 1 + this.nextTurnDrawBonus;
 
