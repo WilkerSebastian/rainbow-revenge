@@ -48,16 +48,44 @@ export class Unit extends GameObject {
         this.updatePosition();
     
     }
+    
+    override update(_dt: number): void {
+        this.updatePosition();
+    }
+
 
     public updatePosition(): void {
 
-        const spacing = 110;
-        const baseOffset = 85;
+        const camera = this.scene?.worldCamera;
         const direction = this.side === "ally" ? -1 : 1;
+
+        if (!camera) {
+
+            const spacing = 110;
+
+            const baseOffset = 85;
+
+            const distance = baseOffset + (this.slotIndex - 1) * spacing;
+
+            this.x = direction * distance;
+            this.y = -20;
+
+            return;
+
+        }
+
+        const margin = 90;
+
+        const maxDistance = Math.max(70, camera.width * 0.5 - margin);
+
+        const baseOffset = Math.min(85, maxDistance * 0.35);
+
+        const spacing = Math.min(110, Math.max(0, (maxDistance - baseOffset) / 2));
+
         const distance = baseOffset + (this.slotIndex - 1) * spacing;
 
         this.x = direction * distance;
-        this.y = -20; 
+        this.y = -camera.height * 0.05;
     
     }
 
@@ -107,13 +135,13 @@ export class Unit extends GameObject {
             r: 0.95, g: 0.95, b: 1.0, a: 1
         });
 
-        if (this.shield > 0) {
+        if (this.shield > 0)
             this.font.draw(batch, `${this.shield}`, this.x, hudY + 11, {
                 scale: 0.40,
                 align: "center",
                 r: 0.4, g: 0.75, b: 1.0, a: 1
             });
-        }
+
     }
 
     private drawRect(

@@ -1,3 +1,4 @@
+import { TimerManager } from "../../lib/time/TimeManager";
 import { Battlefield } from "../battle/Battlefield";
 import { CardData } from "../cards/CardData";
 import { CardUI } from "../cards/CardUI";
@@ -9,10 +10,17 @@ export class GameTurnManager {
     public currentPhase: TurnPhase = "player_action";
     public battlefield: Battlefield;
     public discardCount: number = 0;
-    public nextTurnCardBonus: number = 0;
+    public nextTurnDrawBonus: number = 0;
+    public lastDrawAmount: number = 1;
+
+    private timers = new TimerManager();
 
     constructor(battlefield: Battlefield) {
         this.battlefield = battlefield;
+    }
+
+    public update(dt: number): void {
+        this.timers.update(dt);
     }
 
     public isUnitAliveForCard(cardData: CardData): boolean {
@@ -59,18 +67,20 @@ export class GameTurnManager {
     
     }
 
-    public discardCard(card: CardUI): void {
+    public discardCard(card: CardUI): boolean {
 
         if (this.currentPhase !== "player_action") 
-            return;
+            return false;
 
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Carta ${card.cardData.name} descartada`));
 
         this.discardCount++;
-        this.nextTurnCardBonus += 2;
+        this.nextTurnDrawBonus = 1;
 
         this.advanceTurn();
+
+        return true
     
     }
 
@@ -81,9 +91,9 @@ export class GameTurnManager {
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Iniciando fase de resolução da batalha...`));
 
-        setTimeout(() => {
+        this.timers.schedule(1.5, () => {
             this.executeEnemyTurn();
-        }, 1500);
+        });
 
     }
 
@@ -94,13 +104,17 @@ export class GameTurnManager {
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Turno do Inimigo executando....`));
 
-        setTimeout(() => {
+        this.timers.schedule(1.5, () => {
             this.startNewTurn();
-        }, 1500);
+        });
 
     }
 
     public startNewTurn(): void {
+
+        this.lastDrawAmount = 1 + this.nextTurnDrawBonus;
+
+        this.nextTurnDrawBonus = 0;
 
         this.currentPhase = "player_action";
 
