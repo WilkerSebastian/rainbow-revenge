@@ -2,7 +2,7 @@ import type { Scene } from "../../lib/scene/Scene";
 import type { Texture } from "../../lib/renderer/Texture";
 import type { BitmapFont } from "../../lib/ui/BitmapFont";
 import { Unit } from "./Units";
-import type { UnitSide } from "./Units"
+import type { UnitSide, UnitType } from "../../@types";
 
 export class Battlefield {
 
@@ -16,13 +16,14 @@ export class Battlefield {
 
     public spawnUnit(
         name: string,
+        unitType: UnitType,
         side: UnitSide,
         slotIndex: number,
         maxHp: number,
         texture: Texture
     ): Unit {
 
-        const unit = new Unit(name, side, slotIndex, maxHp, texture, this.whiteTexture, this.font);
+        const unit = new Unit(name, unitType, side, slotIndex, maxHp, texture, this.whiteTexture, this.font);
 
         this.units.push(unit);
 
@@ -57,6 +58,14 @@ export class Battlefield {
 
     }
 
+    public getFrontUnitOfType(side: UnitSide, type: UnitType): Unit | null {
+
+        const alive = this.getAliveUnits(side).filter(u => u.unitType === type);
+
+        return alive.length > 0 ? alive[0] : null;
+        
+    }
+
     public getBackUnit(side: UnitSide): Unit | null {
 
         const alive = this.getAliveUnits(side);
@@ -78,7 +87,7 @@ export class Battlefield {
 
     }
 
-    public getLowestHpAlly(side: UnitSide): Unit | null {
+    public getLowestHpUnit(side: UnitSide): Unit | null {
 
         const alive = this.getAliveUnits(side).filter(u => u.hp < u.maxHp);
 
@@ -93,6 +102,10 @@ export class Battlefield {
 
     public hasAliveUnit(side: UnitSide): boolean {
         return this.getAliveUnits(side).length > 0;
+    }
+
+    public hasAliveUnitOfType(side: UnitSide, type: UnitType): boolean {
+        return this.units.some(u => u.side === side && u.unitType === type && !u.isDead);
     }
 
 }

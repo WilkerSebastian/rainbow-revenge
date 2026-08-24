@@ -1,0 +1,78 @@
+export type UnitType = "warrior" | "archer" | "knight" | "unicorn" | "boss";
+export type UnitSide = "ally" | "enemy";
+export type CardRarity = "common" | "rare" | "epic";
+
+export type TargetRule =
+    | "enemy_front"
+    | "enemy_back"
+    | "enemy_middle"
+    | "all_enemies"
+    | "ally_front"
+    | "ally_lowest_hp"
+    | "all_allies"
+    | "self";
+
+export type EffectKind = "damage" | "heal" | "shield" | "poison";
+
+export type TurnPhase =
+    | "player_action"
+    | "battle_resolution"
+    | "enemy_turn"
+    | "game_over";
+    
+export type OverlayResult = "victory" | "defeat" | null;
+
+export type GameResult = "victory" | "defeat" | null;
+
+export interface CardBarConfig {
+    cardWidth?: number;
+    cardHeight?: number;
+    gap?: number;
+    paddingX?: number;
+    paddingY?: number;
+}
+
+export interface CardColor {
+    r: number;
+    g: number;
+    b: number;
+}
+
+export interface PartyUnit {
+    type: UnitType;
+    currentHp: number;
+    maxHp: number;
+    baseShield: number;
+    bonusDamage: number;
+    bonusShield: number;
+}
+
+export interface RoundConfig {
+    round: number;
+    enemyCount: number;
+    baseHp: number;
+    baseDamage: number;
+    baseShield: number;
+    isBossRound: boolean;
+}
+
+export type UnitType = "warrior" | "archer" | "knight" | "unicorn" | "boss";
+export type UnitSide = "ally" | "enemy";
+export type CardRarity = "common" | "rare" | "epic";
+
+export interface CardEffect {
+    kind: EffectKind;
+    amount: number;
+    target: TargetRule;
+    duration?: number;
+}
+
+export interface CardDefinition {
+    id: string;
+    name: string;
+    owner: UnitType;
+    rarity: CardRarity;
+    rangeLabel: string;
+    description: string;
+    effects: CardEffect[];
+}

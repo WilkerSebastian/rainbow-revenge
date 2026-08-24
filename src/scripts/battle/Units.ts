@@ -1,19 +1,20 @@
+import type { UnitSide, UnitType } from "../../@types";
 import { GameObject } from "../../lib/gs/GameObject";
 import type { SpriteBatch } from "../../lib/renderer/SpriteBatch";
 import type { Texture } from "../../lib/renderer/Texture";
 import { Cooldown } from "../../lib/time/Cooldown";
 import type { BitmapFont } from "../../lib/ui/BitmapFont";
 
-export type UnitSide = "ally" | "enemy";
-
 export class Unit extends GameObject {
 
     public unitName: string;
+    public unitType: UnitType;
     public side: UnitSide;
     public slotIndex: number;
     public maxHp: number;
     public hp: number;
     public shield: number = 0;
+    public bonusDamage: number = 0;
 
     public texture: Texture;
     private whiteTexture: Texture;
@@ -25,8 +26,12 @@ export class Unit extends GameObject {
     private flashCooldown = new Cooldown(0.3);
     private isFlashing = false;
 
+    private poisonDamage: number = 0;
+    private poisonDuration: number = 0;
+
     constructor(
         unitName: string,
+        unitType: UnitType,
         side: UnitSide,
         slotIndex: number,
         maxHp: number,
@@ -38,6 +43,7 @@ export class Unit extends GameObject {
         super();
 
         this.unitName = unitName;
+        this.unitType = unitType;
         this.side = side;
         this.slotIndex = slotIndex;
         this.maxHp = maxHp;
@@ -55,6 +61,10 @@ export class Unit extends GameObject {
 
     get isDead(): boolean {
         return this.hp <= 0;
+    }
+
+    get isPoisoned(): boolean {
+        return this.poisonDuration > 0;
     }
 
     override update(_dt: number): void {
@@ -102,7 +112,7 @@ export class Unit extends GameObject {
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => {
 
-                const shieldLog = oldShield > 0 ? ` (shield: ${oldShield} → ${this.shield})` : "";
+                const shieldLog = oldShield > 0 ? ` (shield: ${oldShield} -> ${this.shield})` : "";
 
                 DebugLog.warn(`${this.unitName} sofreu ${amount} de dano: HP ${oldHp} -> ${this.hp}${shieldLog}`);
 
@@ -125,6 +135,31 @@ export class Unit extends GameObject {
 
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`${this.unitName} curado ${amount} HP: ${oldHp} -> ${this.hp}`));
+
+    }
+
+    public addShield(amount: number): void {
+        this.shield += amount;
+    }
+
+    public applyPoison(damage: number, duration: number): void {
+        
+        this.poisonDamage = damage;
+        
+        this.poisonDuration = duration;
+
+    }
+
+    public tickPoison(): number {
+
+        if (this.poisonDuration <= 0)
+            return 0;
+
+        this.poisonDuration--;
+
+        this.takeDamage(this.poisonDamage);
+
+        return this.poisonDamage;
 
     }
 
@@ -225,6 +260,13 @@ export class Unit extends GameObject {
                 scale: 0.40,
                 align: "center",
                 r: 0.4, g: 0.75, b: 1.0, a: 1
+            });
+
+        if (this.isPoisoned)
+            this.font.draw(batch, `PSN ${this.poisonDamage}x${this.poisonDuration}`, this.x, hudY + 23, {
+                scale: 0.35,
+                align: "center",
+                r: 0.6, g: 0.2, b: 0.8, a: 1
             });
 
     }

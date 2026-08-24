@@ -4,11 +4,13 @@ import { createCanvasFont } from "../../lib/ui/CanvasFont";
 import { Battlefield } from "../battle/Battlefield";
 import { CardBar } from "../cards/CardBar";
 import { DiscardZone } from "../cards/DiscardZone";
-import { GameTurnManager } from "../manager/GameTurnManager";
-import type { GameResult, TurnPhase } from "../manager/GameTurnManager"
-import type { CardUI } from "../cards/CardUI";
-import { generateCardForType, getAliveUnitTypes } from "../cards/CardFactory";
 import { GameOverlay } from "../ui/GameOverlay";
+import { GameTurnManager } from "../manager/GameTurnManager";
+import type { CardUI } from "../cards/CardUI";
+import type { GameResult, TurnPhase } from "../../@types";
+import { ENEMY_TYPES, UNIT_BASE_DATA } from "../data/UnitData";
+import type { GameContext } from "../manager/GameContext";
+import { DeckManager } from "../manager/DeckManager";
 
 export class BattleScene extends Scene {
 
@@ -17,28 +19,32 @@ export class BattleScene extends Scene {
     private readonly cardBar: CardBar;
     private readonly discardZone: DiscardZone;
     private readonly overlay: GameOverlay;
+    private readonly context: GameContext;
+    private readonly white: ReturnType<typeof createWhiteTexture>;
 
-    constructor(width: number, height: number, gl: WebGL2RenderingContext) {
+    constructor(width: number, height: number, gl: WebGL2RenderingContext, context: GameContext) {
 
         super(width, height);
 
-        const white = createWhiteTexture(gl);
+        this.context = context;
+
+        this.white = createWhiteTexture(gl);
         const font = createCanvasFont(gl);
 
-        this.battlefield = new Battlefield(this, white, font);
+        this.battlefield = new Battlefield(this, this.white, font);
         this.turnManager = new GameTurnManager(this.battlefield);
 
-        this.battlefield.spawnUnit("Warrior", "ally", 1, 30, white);
-        this.battlefield.spawnUnit("Ranger", "ally", 2, 22, white);
-        this.battlefield.spawnUnit("Unicorn", "ally", 3, 25, white);
+        const roundConfig = this.context.run.getRoundConfig();
 
-        const boss = this.battlefield.spawnUnit("Knight", "enemy", 3, 50, white);
-        boss.shield = 10;
+        this.turnManager.enemyDamageBonus = Math.max(0, roundConfig.baseDamage - 5);
 
-        this.battlefield.spawnUnit("Warrior", "enemy", 2, 20, white);
-        this.battlefield.spawnUnit("Warrior", "enemy", 1, 35, white);
+        this.spawnAlliedUnits();
+        this.spawnEnemyUnits();
 
-        this.cardBar = new CardBar(white, font, {
+        this.turnManager.resetEnemyHand();
+        this.turnManager.drawEnemyInitialHand(4);
+
+        this.cardBar = new CardBar(this.white, font, {
             cardWidth: 100,
             cardHeight: 180,
             gap: 16
@@ -46,12 +52,13 @@ export class BattleScene extends Scene {
 
         this.addUI(this.cardBar);
 
-        this.discardZone = new DiscardZone(white, font, 130, 110);
+        this.discardZone = new DiscardZone(this.white, font, 130, 110);
         this.discardZone.anchor("bottom-right", -20, -12);
 
         this.addUI(this.discardZone);
 
-        this.overlay = new GameOverlay(white, font);
+        this.overlay = new GameOverlay(this.white, font);
+
         this.addUI(this.overlay);
 
         this.turnManager.onGameOver = (result: GameResult) => {
@@ -59,98 +66,228 @@ export class BattleScene extends Scene {
         };
 
         this.turnManager.onNewTurn = (drawAmount: number) => {
-
             this.drawCards(drawAmount);
-
             this.syncCardPlayability();
-
         };
 
         this.turnManager.onPhaseChange = (phase: TurnPhase) => {
             this.updatePhaseDisplay(phase);
         };
 
-        this.turnManager.onEnemyAttack = (targetName: string, damage: number) => {
-
+        this.turnManager.onEnemyAttack = (cardName: string, damage: number) => {
             if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Inimigo atacou ${targetName} com dano(${damage})`));
-        
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Jogador usou ${cardName} (${damage} dano base)`));
         };
 
-        this.turnManager.onEnemyDiscard = () => {
+        this.drawInitialHand();
 
-            if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Inimigo Descartou carta`));
-        
-        };
+        this.syncCardPlayability();
 
-        const cardOne = this.cardBar.setCard(0, {
-            id: "c1",
-            name: "Slash",
-            owner: "warrior",
-            range: "Melee",
-            description: "Deal 8 damage to the front.",
-            effect: {
-                type: "damage",
-                amount: 8,
-                target: "enemy_front"
-            }
-        });
-
-        const cardTwo = this.cardBar.setCard(1, {
-            id: "c2",
-            name: "Arrow",
-            owner: "archer",
-            range: "Range",
-            description: "Deal 6 ranged damage.",
-            effect: {
-                type: "damage",
-                amount: 6,
-                target: "enemy_back"
-            }
-        });
-
-        const cardThree = this.cardBar.setCard(2, {
-            id: "c3",
-            name: "Healing",
-            owner: "unicorn",
-            range: "Support",
-            description: "Restore 5 health to an ally.",
-            effect: {
-                type: "heal",
-                amount: 5,
-                target: "ally_lowest_hp"
-            }
-        });
-
-        if (cardOne)
-            this.attachCardEvents(cardOne);
-
-        if (cardTwo)
-            this.attachCardEvents(cardTwo);
-
-        if (cardThree)
-            this.attachCardEvents(cardThree);
-
-        this.updatePhaseDisplay("player_action")
+        this.updatePhaseDisplay("player_action");
 
     }
 
     protected override onUpdate(dt: number): void {
-        
+
         this.turnManager.update(dt);
 
         this.overlay.turnNumber = this.turnManager.turnNumber;
-    
+
+    }
+
+    private spawnAlliedUnits(): void {
+
+        const party = this.context.run.party;
+
+        for (let i = 0; i < party.length; i++) {
+
+            const partyUnit = party[i];
+
+            const base = UNIT_BASE_DATA[partyUnit.type];
+
+            const unit = this.battlefield.spawnUnit(
+                base.displayName,
+                partyUnit.type,
+                "ally",
+                i + 1,
+                partyUnit.maxHp,
+                this.white
+            );
+
+            unit.hp = partyUnit.currentHp;
+
+            unit.shield = partyUnit.baseShield + partyUnit.bonusShield;
+
+            unit.bonusDamage = partyUnit.bonusDamage;
+
+        }
+
+    }
+
+    private spawnEnemyUnits(): void {
+
+        const config = this.context.run.getRoundConfig();
+
+        for (let i = 0; i < config.enemyCount; i++) {
+
+            const randomIndex = Math.floor(Math.random() * ENEMY_TYPES.length);
+
+            const type = ENEMY_TYPES[randomIndex];
+
+            const base = UNIT_BASE_DATA[type];
+
+            const hpModifier = type === "knight" ? 1.25 : type === "archer" ? 0.85 : 1.0;
+
+            const shieldBonus = type === "knight" ? 3 : 0;
+
+            const enemyHp = Math.round(config.baseHp * hpModifier);
+
+            const unit = this.battlefield.spawnUnit(
+                base.displayName,
+                type,
+                "enemy",
+                i + 1,
+                enemyHp,
+                this.white
+            );
+
+            unit.shield = config.baseShield + shieldBonus;
+
+        }
+
+        if (config.isBossRound) {
+
+            const bossData = UNIT_BASE_DATA["boss"];
+
+            const boss = this.battlefield.spawnUnit(
+                bossData.displayName,
+                "boss",
+                "enemy",
+                config.enemyCount + 1,
+                bossData.baseHp,
+                this.white
+            );
+
+            boss.shield = bossData.baseShield;
+
+        }
+
+    }
+
+    private drawInitialHand(): void {
+
+        const aliveTypes = this.context.run.getAliveTypes();
+
+        const hand = DeckManager.drawInitialHand(aliveTypes, 4);
+
+        for (let i = 0; i < hand.length && i < this.cardBar.slotCount; i++) {
+            const newCard = this.cardBar.setCard(i, hand[i]);
+            if (newCard)
+                this.attachCardEvents(newCard);
+        }
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Mão inicial com ${hand.length} cartas`));
+
+    }
+
+    private drawCards(amount: number): void {
+
+        const emptySlots = this.cardBar.countEmptySlots();
+
+        const actualDraw = Math.min(amount, emptySlots);
+
+        if (actualDraw <= 0)
+            return;
+
+        const aliveTypes = this.context.run.getAliveTypes();
+
+        if (aliveTypes.length === 0)
+            return;
+
+        const drawn = DeckManager.drawCards(aliveTypes, actualDraw);
+
+        for (const cardData of drawn) {
+
+            const slotIndex = this.cardBar.findFirstEmptySlot();
+
+            if (slotIndex === -1)
+                break;
+
+            const newCard = this.cardBar.setCard(slotIndex, cardData);
+
+            if (newCard)
+                this.attachCardEvents(newCard);
+
+        }
+
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Recebeu ${drawn.length} cartas`));
+
+    }
+
+    private syncCardPlayability(): void {
+
+        for (const slot of this.cardBar.slots) {
+
+            if (!slot.currentCard)
+                continue;
+
+            const cardDef = slot.currentCard.cardData;
+
+            const isAlive = this.turnManager.isUnitAliveForCard(cardDef);
+
+            slot.currentCard.canBePlayed = isAlive;
+
+        }
+
+    }
+
+    private attachCardEvents(card: CardUI): void {
+
+        card.onDragEnd = (draggedCard: CardUI, targetX: number, targetY: number) => {
+
+            if (this.discardZone.containsPoint(targetX, targetY)) {
+
+                const discarded = this.turnManager.discardCard(draggedCard);
+
+                if (discarded) {
+
+                    this.discardZone.discardCount++;
+
+                    this.removeCardFromUI(draggedCard);
+
+                }
+
+                return;
+
+            }
+
+            const played = this.turnManager.playCard(draggedCard);
+
+            if (played)
+                this.removeCardFromUI(draggedCard);
+
+        };
+
+    }
+
+    private removeCardFromUI(card: CardUI): void {
+
+        if (card.slot)
+            this.cardBar.removeCard(card.slot.slotIndex);
+
     }
 
     private updatePhaseDisplay(phase: TurnPhase): void {
-        
+
+        const round = this.context.run.currentRound;
+
         switch (phase) {
 
             case "player_action":
 
-                this.overlay.phaseText = "YOUR TURN";
+                this.overlay.phaseText = `ROUND ${round} - YOUR TURN`;
 
                 break;
 
@@ -176,115 +313,23 @@ export class BattleScene extends Scene {
 
     }
 
-    private attachCardEvents(card: CardUI): void {
+    private saveBattleResults(): void {
 
-        card.onDragEnd = (draggedCard: CardUI, targetX: number, targetY: number) => {
+        const party = this.context.run.party;
 
-            if (this.discardZone.containsPoint(targetX, targetY)) {
+        for (let i = 0; i < party.length; i++) {
 
-                const discarded = this.turnManager.discardCard(draggedCard);
+            const battleUnit = this.battlefield.getUnit("ally", i + 1);
 
-                if (discarded)
-                    this.removeCardFromUI(draggedCard);
+            if (battleUnit && !battleUnit.isDead)
+                party[i].currentHp = battleUnit.hp;
 
-                return;
-
-            }
-
-            const played = this.turnManager.playCard(draggedCard);
-
-            if (played)
-                this.removeCardFromUI(draggedCard);
-
-        };
-
-    }
-
-    private removeCardFromUI(card: CardUI): void {
-
-        if (card.slot)
-            this.cardBar.removeCard(card.slot.slotIndex);
-
-    }
-
-    private drawCards(amount: number): void {
-
-        const emptySlots = this.cardBar.countEmptySlots();
-
-        const actualDraw = Math.min(amount, emptySlots);
-
-        if (actualDraw <= 0) {
-
-            if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Mão cheia, não é possível comprar cartas`));
-
-            return;
+            else
+                party[i].currentHp = 0;
 
         }
 
-        const allyUnits = this.battlefield.getAliveUnits("ally");
-        
-        const aliveTypes = getAliveUnitTypes(allyUnits);
-
-        if (aliveTypes.length === 0) {
-
-            if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Não há tipos de unidade vivos disponíveis para seleção`));
-
-            return;
-
-        }
-
-        if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Comprando ${actualDraw} carta(s) de tipos: ${aliveTypes.join(", ")}`));
-
-        for (let i = 0; i < actualDraw; i++) {
-
-            const randomIndex = Math.floor(Math.random() * aliveTypes.length);
-
-            const type = aliveTypes[randomIndex];
-            
-            const cardData = generateCardForType(type);
-
-            const slotIndex = this.cardBar.findFirstEmptySlot();
-
-            if (slotIndex === -1)
-                break;
-
-            const newCard = this.cardBar.setCard(slotIndex, cardData);
-
-            if (newCard) {
-
-                this.attachCardEvents(newCard);
-
-                if (import.meta.env.DEV)
-                    import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Comprou ${cardData.name} (${type}) para o slot ${slotIndex}`));
-
-            }
-
-        }
-
-    }
-
-    private syncCardPlayability(): void {
-
-        for (const slot of this.cardBar.slots) {
-
-            if (!slot.currentCard)
-                continue;
-
-            const cardData = slot.currentCard.cardData;
-
-            const isAlive = this.turnManager.isUnitAliveForCard(cardData);
-            
-            const wasPlayable = slot.currentCard.canBePlayed;
-
-            slot.currentCard.canBePlayed = isAlive;
-
-            if (import.meta.env.DEV && wasPlayable !== isAlive)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`O estado da carta ${cardData.name} foi alterada.: ${wasPlayable} -> ${isAlive}`));
-            
-        }
+        this.context.run.party = party.filter(u => u.currentHp > 0);
 
     }
 
@@ -292,8 +337,18 @@ export class BattleScene extends Scene {
 
         this.overlay.showResult(result);
 
-        if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Scene received game over: ${result}`));
+        if (result === "victory") {
+
+            this.saveBattleResults();
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Vitoria na rodada ${this.context.run.currentRound}`));
+
+        }
+
+        if (result === "defeat")
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Derrota na rodada ${this.context.run.currentRound}`));
 
     }
 

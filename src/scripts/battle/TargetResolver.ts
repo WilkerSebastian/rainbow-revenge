@@ -1,58 +1,68 @@
 import type { Battlefield } from "./Battlefield";
-import type { Unit, UnitSide } from "./Units";
-import type { TargetRule } from "../cards/CardData";
+import type { UnitSide, TargetRule } from "../../@types";
+import type { Unit } from "./Units";
 
 export class TargetResolver {
 
     static resolve(
         battlefield: Battlefield,
         casterSide: UnitSide,
-        rule: TargetRule
-    ): Unit | null {
+        rule: TargetRule,
+        casterUnit?: Unit
+    ): Unit[] {
 
         const enemySide: UnitSide = casterSide === "ally" ? "enemy" : "ally";
 
-        let target: Unit | null = null;
+        let targets: Unit[] = [];
 
-        switch (rule) {
+        let unit: Unit | null = null
 
-            case "enemy_front":
-                target = battlefield.getFrontUnit(enemySide);
+        if (rule == "enemy_front")
+            unit = battlefield.getFrontUnit(enemySide);
 
-                break;
+        else if (rule == "enemy_back")
+            unit = battlefield.getBackUnit(enemySide);
 
-            case "enemy_back":
-                target = battlefield.getBackUnit(enemySide);
+        else if (rule == "enemy_middle")
+            unit = battlefield.getMiddleUnit(enemySide);
 
-                break;
+        else if (rule == "all_enemies")
+            targets = battlefield.getAliveUnits(enemySide);
 
-            case "enemy_middle":
-                target = battlefield.getMiddleUnit(enemySide);
+        else if (rule == "ally_front")
+            unit = battlefield.getFrontUnit(casterSide);
 
-                break;
+        else if (rule == "ally_lowest_hp")
+            unit = battlefield.getLowestHpUnit(casterSide);
 
-            case "ally_lowest_hp":
-                target = battlefield.getLowestHpAlly(casterSide);
+        else if (rule == "all_allies")
+            targets = battlefield.getAliveUnits(casterSide);
 
-                break;
+        else if (rule == "self") {
 
-            default:
-                target = null;
-                
+            if (casterUnit && !casterUnit.isDead)
+                unit = casterUnit;
+
+            else
+                unit = battlefield.getFrontUnit(casterSide);
+
         }
+
+        if (unit)
+            targets = [unit]
 
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => {
 
-                if (target)
-                    DebugLog.info(`${casterSide} usou ${rule} -> ${target.unitName}`);
+                if (targets)
+                    DebugLog.info(`${casterSide} usou ${rule} -> (${targets.map(t => t.unitName).join(",")})`);
 
                 else
                     DebugLog.warn(`${casterSide} usou ${rule} -> sem alvo válido`);
-            
+
             });
 
-        return target;
+        return targets;
 
     }
 
@@ -61,7 +71,7 @@ export class TargetResolver {
         casterSide: UnitSide,
         rule: TargetRule
     ): boolean {
-        return TargetResolver.resolve(battlefield, casterSide, rule) !== null;
+        return TargetResolver.resolve(battlefield, casterSide, rule).length > 0;
     }
 
 }

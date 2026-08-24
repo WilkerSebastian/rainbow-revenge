@@ -1,17 +1,10 @@
-import { TimerManager } from "../../lib/time/TimeManager";
-import { EnemyAI } from "../AI/EnemyAI";
 import { Battlefield } from "../battle/Battlefield";
 import { TargetResolver } from "../battle/TargetResolver";
-import type { CardData } from "../cards/CardData";
-import { CardUI } from "../cards/CardUI";
-
-export type TurnPhase =
-    | "player_action"
-    | "battle_resolution"
-    | "enemy_turn"
-    | "game_over";
-
-export type GameResult = "victory" | "defeat" | null;
+import type { CardUI } from "../cards/CardUI";
+import type { Unit } from "../battle/Units";
+import { TimerManager } from "../../lib/time/TimeManager";
+import type { CardDefinition, GameResult, TurnPhase, UnitSide } from "../../@types";
+import { EnemyAI } from "../AI/EnemyAI";
 
 export class GameTurnManager {
 
@@ -22,49 +15,44 @@ export class GameTurnManager {
     public lastDrawAmount: number = 1;
     public gameResult: GameResult = null;
     public turnNumber: number = 1;
+    public enemyDamageBonus: number = 0;
 
     public onGameOver: ((result: GameResult) => void) | null = null;
     public onNewTurn: ((drawAmount: number) => void) | null = null;
-    public onEnemyAttack: ((targetName: string, damage: number) => void) | null = null;
     public onPhaseChange: ((phase: TurnPhase) => void) | null = null;
+    public onEnemyAttack: ((targetName: string, damage: number) => void) | null = null;
     public onEnemyDiscard: (() => void) | null = null;
 
     private timers = new TimerManager();
-
     private enemyAI: EnemyAI;
+
+    private enemyDiscardBonus: number = 0;
 
     constructor(battlefield: Battlefield) {
 
         this.battlefield = battlefield;
-    
+
         this.enemyAI = new EnemyAI(battlefield);
-        
+
     }
 
     public update(dt: number): void {
         this.timers.update(dt);
     }
 
-    public isUnitAliveForCard(cardData: CardData): boolean {
-
-        const slotMap: Record<string, number> = {
-            warrior: 1,
-            archer: 2,
-            unicorn: 3
-        };
-
-        const slotIndex = slotMap[cardData.owner];
-
-        if (slotIndex === undefined)
-            return false;
-
-        const unit = this.battlefield.getUnit("ally", slotIndex);
-
-        return unit !== undefined && !unit.isDead;
-
+    public resetEnemyHand(): void {
+        this.enemyAI.resetHand();
     }
 
-    public canPlayCard(cardData: CardData): boolean {
+    public drawEnemyInitialHand(count: number): void {
+        this.enemyAI.drawCards(count);
+    }
+
+    public isUnitAliveForCard(cardDef: CardDefinition): boolean {
+        return this.battlefield.hasAliveUnitOfType("ally", cardDef.owner);
+    }
+
+    public canPlayCard(cardDef: CardDefinition): boolean {
 
         if (this.currentPhase !== "player_action")
             return false;
@@ -72,57 +60,28 @@ export class GameTurnManager {
         if (this.gameResult !== null)
             return false;
 
-        if (!this.isUnitAliveForCard(cardData))
+        if (!this.isUnitAliveForCard(cardDef))
             return false;
 
-        const effect = cardData.effect;
+        const hasValidEffect = cardDef.effects.some(effect =>
+            TargetResolver.hasValidTarget(this.battlefield, "ally", effect.target)
+        );
 
-        if (!TargetResolver.hasValidTarget(this.battlefield, "ally", effect.target))
-            return false;
-
-        return true;
+        return hasValidEffect;
 
     }
 
     public playCard(card: CardUI): boolean {
 
-        if (!this.canPlayCard(card.cardData)) {
-
-            if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Tentativa uso carta invalida ${card.cardData.name}`));
-
+        if (!this.canPlayCard(card.cardData))
             return false;
 
-        }
+        const casterUnit = this.battlefield.getFrontUnitOfType("ally", card.cardData.owner);
 
-        const effect = card.cardData.effect;
-        const target = TargetResolver.resolve(this.battlefield, "ally", effect.target);
+        this.resolveCardEffects(card.cardData, "ally", casterUnit);
 
-        if (!target) { 
-
-            if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Nenhum alvo válido para a carta ${card.cardData.name}`));
-
-            return false;
-
-        }
-
-        if (effect.type === "damage") {
-            
-            target.takeDamage(effect.amount);
-
-            if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Jogador usou ${card.cardData.name} com dano ${effect.amount} contra ${target.unitName} (HP: ${target.hp}/${target.maxHp})`));
-
-        }
-        else if (effect.type === "heal") {
-
-            if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Jogador usou ${card.cardData.name} que cura ${effect.amount} HP para ${target.unitName} (HP: ${target.hp}/${target.maxHp})`));
-
-            target.heal(effect.amount);
-
-        }
+        if (import.meta.env.DEV)
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Jogador jogou carta ${card.cardData.name}`));
 
         if (this.checkGameEnd())
             return true;
@@ -146,7 +105,7 @@ export class GameTurnManager {
             return false;
 
         if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Carta ${card.cardData.name} descartada`));
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Jogador descartou ${card.cardData.name}`));
 
         this.discardCount++;
         this.nextTurnDrawBonus = 1;
@@ -157,7 +116,96 @@ export class GameTurnManager {
             this.executeEnemyTurn();
         });
 
-        return true
+        return true;
+
+    }
+
+    private resolveCardEffects(
+        cardDef: CardDefinition,
+        casterSide: UnitSide,
+        casterUnit: Unit | null
+    ): void {
+
+        for (const effect of cardDef.effects) {
+
+            const targets = TargetResolver.resolve(
+                this.battlefield,
+                casterSide,
+                effect.target,
+                casterUnit ?? undefined
+            );
+
+            for (const target of targets) {
+
+                let amount = effect.amount;
+
+                if (effect.kind === "damage" && casterSide === "enemy")
+                    amount += this.enemyDamageBonus;
+
+                if (effect.kind === "damage" && casterUnit)
+                    amount += casterUnit.bonusDamage;
+
+                switch (effect.kind) {
+
+                    case "damage":
+
+                        target.takeDamage(amount);
+
+                        if (import.meta.env.DEV)
+                            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`${target.unitName} sofreu ${amount} dano (HP: ${target.hp}/${target.maxHp})`));
+                        
+                    break;
+
+                    case "heal":
+
+                        target.heal(amount);
+
+                        if (import.meta.env.DEV)
+                            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`${target.unitName} recuperou ${amount} (HP: ${target.hp}/${target.maxHp})`));
+                    
+                    break;
+
+                    case "shield":
+
+                        target.addShield(amount);
+
+                        if (import.meta.env.DEV)
+                            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`${target.unitName} ganhou ${amount} de shield (Shield: ${target.shield})`));
+
+                        break;
+
+                    case "poison":
+
+                        target.applyPoison(amount, effect.duration ?? 1);
+
+                        if (import.meta.env.DEV)
+                            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`${target.unitName} envenenado com ${amount} dano por ${effect.duration ?? 1} turns`));
+
+                    break;
+
+                }
+
+            }
+
+        }
+
+    }
+
+    private tickPoison(side: UnitSide): void {
+
+        const units = this.battlefield.getAliveUnits(side);
+
+        for (const unit of units) {
+
+            if (!unit.isPoisoned)
+                continue;
+
+            const poisonDamage = unit.tickPoison();
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`${unit.unitName} sofreu ${poisonDamage} dano veneno (HP: ${unit.hp}/${unit.maxHp})`));
+
+        }
 
     }
 
@@ -180,9 +228,9 @@ export class GameTurnManager {
 
         }
 
-        const unicorn = this.battlefield.getUnit("ally", 3);
+        const unicornAlive = this.battlefield.hasAliveUnitOfType("ally", "unicorn");
 
-        if (unicorn && unicorn.isDead) {
+        if (!unicornAlive) {
 
             this.endGame("defeat");
 
@@ -195,17 +243,17 @@ export class GameTurnManager {
     }
 
     private endGame(result: GameResult): void {
-    
+
         this.gameResult = result;
 
         this.setPhase("game_over");
 
         if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Fim de jogo ${result}`));
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Jogo encerrado ${result}`) );
 
         if (this.onGameOver)
             this.onGameOver(result);
-    
+
     }
 
     private executeEnemyTurn(): void {
@@ -215,14 +263,18 @@ export class GameTurnManager {
 
         this.setPhase("enemy_turn");
 
-        this.enemyAI.drawCards(1);
+        this.tickPoison("enemy");
+
+        if (this.checkGameEnd())
+            return;
+
+        this.enemyAI.drawCards(1 + (this.enemyDiscardBonus > 0 ? 1 : 0));
+
+        this.enemyDiscardBonus = 0;
 
         const action = this.enemyAI.decideAction();
 
         if (!action) {
-
-            if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`O inimigo não tem cartas na mão`));
 
             this.timers.schedule(1.0, () => {
                 this.startNewTurn();
@@ -234,34 +286,25 @@ export class GameTurnManager {
 
         if (action.type === "play") {
 
-            const card = action.card;
+            const casterUnit = this.battlefield.getFrontUnitOfType("enemy", action.card.owner);
 
-            const effect = card.effect;
+            this.resolveCardEffects(action.card, "enemy", casterUnit);
 
-            const target = TargetResolver.resolve(this.battlefield, "enemy", effect.target);
+            if (this.onEnemyAttack)
+                this.onEnemyAttack(action.card.name, action.card.effects[0]?.amount ?? 0);
 
-            if (target) {
-                
-                if (effect.type === "damage")
-                    target.takeDamage(effect.amount);
-
-                else if (effect.type === "heal")
-                    target.heal(effect.amount);
-
-                if (this.onEnemyAttack)
-                    this.onEnemyAttack(target.unitName, effect.amount);
-
-                if (import.meta.env.DEV)
-                    import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`${card.name} atacou ${target.unitName} com ${effect.type} ${effect.amount}`));
-
-                if (this.checkGameEnd())
-                    return;
-
-            }
+            if (this.checkGameEnd())
+                return;
 
         } 
-        else if (this.onEnemyDiscard)
-            this.onEnemyDiscard();
+        else {
+
+            this.enemyDiscardBonus = 1;
+
+            if (this.onEnemyDiscard)
+                this.onEnemyDiscard();
+
+        }
 
         this.timers.schedule(1.0, () => {
             this.startNewTurn();
@@ -274,6 +317,11 @@ export class GameTurnManager {
         if (this.gameResult !== null)
             return;
 
+        this.tickPoison("ally");
+
+        if (this.checkGameEnd())
+            return;
+
         this.turnNumber++;
 
         this.lastDrawAmount = 1 + this.nextTurnDrawBonus;
@@ -283,7 +331,7 @@ export class GameTurnManager {
         this.setPhase("player_action");
 
         if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Novo turno ${this.turnNumber} do jogador iniciado`));
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Turno ${this.turnNumber} iniciou. compra ${this.lastDrawAmount}`));
 
         if (this.onNewTurn)
             this.onNewTurn(this.lastDrawAmount);

@@ -3,15 +3,7 @@ import type { Texture } from "../../lib/renderer/Texture";
 import type { BitmapFont } from "../../lib/ui/BitmapFont";
 import { CardSlot } from "./CardSlot";
 import { CardUI } from "./CardUI";
-import type { CardData } from "./CardData";
-
-export interface CardBarConfig {
-    cardWidth?: number;
-    cardHeight?: number;
-    gap?: number;
-    paddingX?: number;
-    paddingY?: number;
-}
+import type { CardBarConfig, CardDefinition } from "../../@types";
 
 export class CardBar extends UIPanel {
 
@@ -78,9 +70,12 @@ export class CardBar extends UIPanel {
 
     public findFirstEmptySlot(): number {
 
-        for (let i = 0; i < this.slotCount; i++)
+        for (let i = 0; i < this.slotCount; i++) {
+
             if (!this.slots[i].currentCard)
                 return i;
+
+        }
 
         return -1;
 
@@ -90,15 +85,33 @@ export class CardBar extends UIPanel {
 
         let count = 0;
 
-        for (let i = 0; i < this.slotCount; i++)
+        for (let i = 0; i < this.slotCount; i++) {
+
             if (!this.slots[i].currentCard)
                 count++;
+
+        }
 
         return count;
 
     }
 
-    public setCard(slotIndex: number, cardData: CardData): CardUI | null {
+    public countCards(): number {
+
+        let count = 0;
+
+        for (let i = 0; i < this.slotCount; i++) {
+
+            if (this.slots[i].currentCard)
+                count++;
+
+        }
+
+        return count;
+
+    }
+
+    public setCard(slotIndex: number, cardData: CardDefinition): CardUI | null {
 
         if (slotIndex < 0 || slotIndex >= this.slotCount)
             return null;
@@ -131,6 +144,13 @@ export class CardBar extends UIPanel {
             slot.currentCard = null;
 
         }
+
+    }
+
+    public clearAllCards(): void {
+
+        for (let i = 0; i < this.slotCount; i++)
+            this.removeCard(i);
 
     }
 

@@ -1,11 +1,11 @@
+import type { CardDefinition } from "../../@types";
 import type { Battlefield } from "../battle/Battlefield";
-import type { CardData } from "../cards/CardData";
-import { generateCardForType, getAliveUnitTypes } from "../cards/CardFactory";
 import { TargetResolver } from "../battle/TargetResolver";
+import { DeckManager } from "../manager/DeckManager";
 
 export class EnemyAI {
 
-    private hand: CardData[] = [];
+    private hand: CardDefinition[] = [];
 
     private maxHandSize = 8;
 
@@ -13,6 +13,10 @@ export class EnemyAI {
 
     constructor(battlefield: Battlefield) {
         this.battlefield = battlefield;
+    }
+
+    public resetHand(): void {
+        this.hand = [];
     }
 
     public drawCards(amount: number): void {
@@ -26,76 +30,62 @@ export class EnemyAI {
 
         const enemyUnits = this.battlefield.getAliveUnits("enemy");
 
-        const aliveTypes = getAliveUnitTypes(enemyUnits);
+        const aliveTypes = [...new Set(enemyUnits.map(u => u.unitType))];
 
         if (aliveTypes.length === 0)
             return;
 
-        for (let i = 0; i < actualDraw; i++) {
+        const drawn = DeckManager.drawCards(aliveTypes, actualDraw);
 
-            const randomIndex = Math.floor(Math.random() * aliveTypes.length);
-
-            const type = aliveTypes[randomIndex];
-
-            const cardData = generateCardForType(type);
-
-            this.hand.push(cardData);
-
-        }
+        this.hand.push(...drawn);
 
         if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Inimigo comprou ${actualDraw} carta(s). Mão: ${this.hand.length}/${this.maxHandSize}`));
-    
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`O inimigo comprou ${drawn.length} cartas. Mão ${this.hand.length}/${this.maxHandSize}`));
+
     }
 
-    public decideAction(): { type: "play" | "discard"; card: CardData } | null {
+    public decideAction(): { type: "play" | "discard"; card: CardDefinition } | null {
 
         if (this.hand.length === 0)
             return null;
 
-        const playableCards = this.hand.filter(card => {
-
-            const effect = card.effect;
-
-            return TargetResolver.hasValidTarget(this.battlefield, "enemy", effect.target);
-
-        });
+        const playableCards = this.hand.filter(card => card.effects.some(effect =>
+            TargetResolver.hasValidTarget(this.battlefield, "enemy", effect.target)
+        ));
 
         if (playableCards.length === 0) {
 
-            const randomIndex = Math.floor(Math.random() * this.hand.length);
+            const index = Math.floor(Math.random() * this.hand.length);
 
-            const card = this.hand[randomIndex];
+            const card = this.hand[index];
 
-            this.hand.splice(randomIndex, 1);
+            this.hand.splice(index, 1);
 
             if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Inimigo descartou ${card.name}, sem alvos válidos`));
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) =>
+                    DebugLog.info(`O inimigo descartou ${card.name}, sem alvos válidos`));
 
             return { type: "discard", card };
 
         }
 
-        const randomIndex = Math.floor(Math.random() * playableCards.length);
+        const index = Math.floor(Math.random() * playableCards.length);
 
-        const card = playableCards[randomIndex];
+        const card = playableCards[index];
 
         const handIndex = this.hand.indexOf(card);
 
         this.hand.splice(handIndex, 1);
 
         if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Inimigo jogou ${card.name}`));
+            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`O inimigo jogou ${card.name}`));
 
-        return { 
-            type: "play", 
-            card 
-        };
+        return { type: "play", card };
 
     }
 
     public getHandSize(): number {
         return this.hand.length;
     }
-    
+
 }

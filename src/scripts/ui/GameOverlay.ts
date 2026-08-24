@@ -2,8 +2,7 @@ import { UIElement } from "../../lib/ui/UIElement";
 import type { SpriteBatch } from "../../lib/renderer/SpriteBatch";
 import type { Texture } from "../../lib/renderer/Texture";
 import type { BitmapFont } from "../../lib/ui/BitmapFont";
-
-export type OverlayResult = "victory" | "defeat" | null;
+import type { OverlayResult } from "../../@types";
 
 export class GameOverlay extends UIElement {
 
