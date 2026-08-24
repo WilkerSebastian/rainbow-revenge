@@ -77,6 +77,13 @@ export class BattleScene extends Scene {
         
         };
 
+        this.turnManager.onEnemyDiscard = () => {
+
+            if (import.meta.env.DEV)
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Inimigo Descartou carta`));
+        
+        };
+
         const cardOne = this.cardBar.setCard(0, {
             id: "c1",
             name: "Slash",

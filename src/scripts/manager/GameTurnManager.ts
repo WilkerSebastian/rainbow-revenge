@@ -1,4 +1,5 @@
 import { TimerManager } from "../../lib/time/TimeManager";
+import { EnemyAI } from "../AI/EnemyAI";
 import { Battlefield } from "../battle/Battlefield";
 import { TargetResolver } from "../battle/TargetResolver";
 import type { CardData } from "../cards/CardData";
@@ -26,11 +27,18 @@ export class GameTurnManager {
     public onNewTurn: ((drawAmount: number) => void) | null = null;
     public onEnemyAttack: ((targetName: string, damage: number) => void) | null = null;
     public onPhaseChange: ((phase: TurnPhase) => void) | null = null;
+    public onEnemyDiscard: (() => void) | null = null;
 
     private timers = new TimerManager();
 
+    private enemyAI: EnemyAI;
+
     constructor(battlefield: Battlefield) {
+
         this.battlefield = battlefield;
+    
+        this.enemyAI = new EnemyAI(battlefield);
+        
     }
 
     public update(dt: number): void {
@@ -207,31 +215,55 @@ export class GameTurnManager {
 
         this.setPhase("enemy_turn");
 
-        if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Turno do Inimigo executando....`));
+        this.enemyAI.drawCards(1);
 
-        const target = TargetResolver.resolve(this.battlefield, "enemy", "enemy_front");
+        const action = this.enemyAI.decideAction();
 
-        if (target) {
-
-            const damage = 6;
-
-            target.takeDamage(damage);
-
-            if (this.onEnemyAttack)
-                this.onEnemyAttack(target.unitName, damage);
+        if (!action) {
 
             if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Ataque inimigo ${target.unitName} com dano ${damage}`));
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`O inimigo não tem cartas na mão`));
 
-            if (this.checkGameEnd())
-                return;
+            this.timers.schedule(1.0, () => {
+                this.startNewTurn();
+            });
+
+            return;
+
+        }
+
+        if (action.type === "play") {
+
+            const card = action.card;
+
+            const effect = card.effect;
+
+            const target = TargetResolver.resolve(this.battlefield, "enemy", effect.target);
+
+            if (target) {
+                
+                if (effect.type === "damage")
+                    target.takeDamage(effect.amount);
+
+                else if (effect.type === "heal")
+                    target.heal(effect.amount);
+
+                if (this.onEnemyAttack)
+                    this.onEnemyAttack(target.unitName, effect.amount);
+
+                if (import.meta.env.DEV)
+                    import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`${card.name} atacou ${target.unitName} com ${effect.type} ${effect.amount}`));
+
+                if (this.checkGameEnd())
+                    return;
+
+            }
 
         } 
-        else if (import.meta.env.DEV)
-            import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Inimigo não achou alvo válido`));
+        else if (this.onEnemyDiscard)
+            this.onEnemyDiscard();
 
-        this.timers.schedule(1.5, () => {
+        this.timers.schedule(1.0, () => {
             this.startNewTurn();
         });
 
