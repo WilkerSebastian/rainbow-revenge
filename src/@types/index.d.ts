@@ -104,3 +104,29 @@ export interface Rect {
 }
 
 export type FloatingTextType = "damage" | "heal" | "shield" | "poison";
+
+export type OscillatorType = "sine" | "square" | "sawtooth" | "triangle";
+
+export interface SoundLayer {
+    type: OscillatorType;
+    frequency: number;
+    frequencyEnd?: number;
+    delay?: number;
+    duration?: number;
+    volume: number;
+    volumeEnd?: number;
+}
+
+export interface SoundDefinition {
+    duration: number;
+    layers: SoundLayer[];
+}
+
+export type GameSoundName =
+    | "play_card"
+    | "discard_card"
+    | "damage"
+    | "heal"
+    | "death"
+    | "blessing"
+    | "turn_start";

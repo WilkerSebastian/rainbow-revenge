@@ -6,6 +6,7 @@ import { createWhiteTexture } from "../../lib/renderer/WhiteTexture";
 import { Scene } from "../../lib/scene/Scene";
 import type { BitmapFont } from "../../lib/ui/BitmapFont";
 import { createCanvasFont } from "../../lib/ui/CanvasFont";
+import { playGameSound } from "../audio";
 import { UNIT_BASE_DATA } from "../data/UnitData";
 import { BlessingSystem } from "../manager/BlessingManager";
 import type { GameContext } from "../manager/GameContext";
@@ -77,6 +78,8 @@ export class BlessingScene extends Scene {
 
                     BlessingSystem.apply(this.blessing, this.context.run);
 
+                    playGameSound("blessing");
+
                     this.transitionDelay = 0.5;
 
                 }
@@ -88,6 +91,8 @@ export class BlessingScene extends Scene {
                 if (index !== undefined) {
 
                     BlessingSystem.apply(this.blessing, this.context.run, index);
+
+                    playGameSound("blessing");
 
                     this.transitionDelay = 0.5;
 

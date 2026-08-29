@@ -5,6 +5,7 @@ import type { Unit } from "../battle/Units";
 import { TimerManager } from "../../lib/time/TimeManager";
 import type { CardDefinition, GameResult, TurnPhase, UnitSide } from "../../@types";
 import { EnemyAI } from "../AI/EnemyAI";
+import { playGameSound } from "../audio";
 
 export class GameTurnManager {
 
@@ -77,6 +78,8 @@ export class GameTurnManager {
         if (!this.canPlayCard(card.cardData))
             return false;
 
+        playGameSound("play_card");
+
         const casterUnit = this.battlefield.getFrontUnitOfType("ally", card.cardData.owner);
 
         this.resolveCardEffects(card.cardData, "ally", casterUnit);
@@ -104,6 +107,8 @@ export class GameTurnManager {
 
         if (this.gameResult !== null)
             return false;
+
+        playGameSound("discard_card");
 
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Jogador descartou ${card.cardData.name}`));
@@ -152,6 +157,8 @@ export class GameTurnManager {
 
                         target.takeDamage(amount);
 
+                        playGameSound("damage");
+
                         this.notifyEffect(target, effect.kind, amount);
 
                         if (import.meta.env.DEV)
@@ -162,6 +169,8 @@ export class GameTurnManager {
                     case "heal":
 
                         target.heal(amount);
+
+                        playGameSound("heal");
 
                         this.notifyEffect(target, effect.kind, amount);
 
@@ -209,7 +218,14 @@ export class GameTurnManager {
             if (!unit.isPoisoned)
                 continue;
 
+            const wasAlive = !unit.isDead;
+
             const poisonDamage = unit.tickPoison();
+
+            playGameSound("damage");
+            
+            if (wasAlive && unit.isDead)
+                playGameSound("death");
 
             this.notifyEffect(unit, "poison", poisonDamage);
 
@@ -340,6 +356,8 @@ export class GameTurnManager {
         this.nextTurnDrawBonus = 0;
 
         this.setPhase("player_action");
+
+        playGameSound("turn_start");
 
         if (import.meta.env.DEV)
             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`Turno ${this.turnNumber} iniciou. compra ${this.lastDrawAmount}`));
