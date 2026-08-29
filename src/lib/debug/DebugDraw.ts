@@ -1,9 +1,9 @@
 import { createWhiteTexture } from "../renderer/WhiteTexture";
 import type { Texture } from "../renderer/Texture";
 import type { SpriteBatch } from "../renderer/SpriteBatch";
-import type { Rect } from "../math/collision/Collision2D";
 import { BitmapFont } from "../ui/BitmapFont";
 import { createCanvasFont } from "../ui/CanvasFont";
+import type { Rect } from "../../@types";
 
 export class DebugDraw {
 

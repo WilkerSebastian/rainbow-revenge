@@ -1,9 +1,4 @@
-export interface Rect {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-}
+import type { Rect } from "../../../@types";
 
 export function createRect(
     x: number,

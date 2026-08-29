@@ -1,10 +1,10 @@
+import type { Rect } from "../../@types";
 import { GameObject } from "../gs/GameObject";
 import {
     createRect,
     pointInRect,
     setRectFromCenter,
 } from "../math/collision/Collision2D";
-import type { Rect } from "../math/collision/Collision2D";
 import type { SpriteBatch } from "../renderer/SpriteBatch";
 import { getAnchorPreset } from "./UIAnchor";
 import type { AnchorPreset } from "./UIAnchor"

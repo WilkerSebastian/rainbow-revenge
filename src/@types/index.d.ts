@@ -19,7 +19,7 @@ export type TurnPhase =
     | "battle_resolution"
     | "enemy_turn"
     | "game_over";
-    
+
 export type OverlayResult = "victory" | "defeat" | null;
 
 export type GameResult = "victory" | "defeat" | null;
@@ -75,4 +75,30 @@ export interface CardDefinition {
     rangeLabel: string;
     description: string;
     effects: CardEffect[];
+}
+
+export type BlessingType = "new_troop" | "troop_improvement" | "heal_all";
+export type ImprovementType = "max_hp" | "damage" | "shield";
+
+export interface Blessing {
+    type: BlessingType;
+    title: string;
+    description: string;
+    needsChoice: boolean;
+    newTroopType?: UnitType;
+    targetUnitType?: UnitType;
+    improvementType?: ImprovementType;
+}
+
+interface ClickRegion {
+    rect: Rect;
+    action: string;
+    index?: number;
+}
+
+export interface Rect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
 }

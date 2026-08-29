@@ -22,6 +22,8 @@ export class BattleScene extends Scene {
     private readonly context: GameContext;
     private readonly white: ReturnType<typeof createWhiteTexture>;
 
+    private gameOverDelay: number = 0;
+
     constructor(width: number, height: number, gl: WebGL2RenderingContext, context: GameContext) {
 
         super(width, height);
@@ -90,8 +92,32 @@ export class BattleScene extends Scene {
     protected override onUpdate(dt: number): void {
 
         this.turnManager.update(dt);
-
         this.overlay.turnNumber = this.turnManager.turnNumber;
+
+        if (this.turnManager.gameResult == null)
+            return;
+
+        if (this.gameOverDelay > 0) {
+            
+            this.gameOverDelay -= dt;
+
+            if (this.gameOverDelay <= 0)
+                if (this.turnManager.gameResult === "victory" && !this.context.run.isLastRound()) {
+
+                    this.context.openBlessingScene();
+
+                    return;
+
+                }
+
+            return
+
+        } 
+  
+        const input = this.input;
+
+        if (input && input.isMouseJustPressed(0)) 
+            this.context.startNewRun();
 
     }
 
@@ -342,13 +368,15 @@ export class BattleScene extends Scene {
             this.saveBattleResults();
 
             if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Vitoria na rodada ${this.context.run.currentRound}`));
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(` Vitoria no round ${this.context.run.currentRound}`));
 
         }
 
         if (result === "defeat")
             if (import.meta.env.DEV)
-                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.error(`Derrota na rodada ${this.context.run.currentRound}`));
+                import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Derrota no round ${this.context.run.currentRound}`));
+
+        this.gameOverDelay = 2;
 
     }
 
