@@ -90,7 +90,7 @@ export interface Blessing {
     improvementType?: ImprovementType;
 }
 
-interface ClickRegion {
+export interface ClickRegion {
     rect: Rect;
     action: string;
     index?: number;
@@ -102,3 +102,5 @@ export interface Rect {
     width: number;
     height: number;
 }
+
+export type FloatingTextType = "damage" | "heal" | "shield" | "poison";

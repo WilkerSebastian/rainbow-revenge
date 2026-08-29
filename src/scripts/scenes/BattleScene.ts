@@ -7,10 +7,11 @@ import { DiscardZone } from "../cards/DiscardZone";
 import { GameOverlay } from "../ui/GameOverlay";
 import { GameTurnManager } from "../manager/GameTurnManager";
 import type { CardUI } from "../cards/CardUI";
-import type { GameResult, TurnPhase } from "../../@types";
+import type { FloatingTextType, GameResult, TurnPhase } from "../../@types";
 import { ENEMY_TYPES, UNIT_BASE_DATA } from "../data/UnitData";
 import type { GameContext } from "../manager/GameContext";
 import { DeckManager } from "../manager/DeckManager";
+import { FloatingText } from "../ui/FloatingText";
 
 export class BattleScene extends Scene {
 
@@ -22,6 +23,7 @@ export class BattleScene extends Scene {
     private readonly context: GameContext;
     private readonly white: ReturnType<typeof createWhiteTexture>;
 
+    private font: ReturnType<typeof createCanvasFont>;
     private gameOverDelay: number = 0;
 
     constructor(width: number, height: number, gl: WebGL2RenderingContext, context: GameContext) {
@@ -31,9 +33,10 @@ export class BattleScene extends Scene {
         this.context = context;
 
         this.white = createWhiteTexture(gl);
-        const font = createCanvasFont(gl);
+        
+        this.font = createCanvasFont(gl);
 
-        this.battlefield = new Battlefield(this, this.white, font);
+        this.battlefield = new Battlefield(this, this.white, this.font);
         this.turnManager = new GameTurnManager(this.battlefield);
 
         const roundConfig = this.context.run.getRoundConfig();
@@ -46,7 +49,7 @@ export class BattleScene extends Scene {
         this.turnManager.resetEnemyHand();
         this.turnManager.drawEnemyInitialHand(4);
 
-        this.cardBar = new CardBar(this.white, font, {
+        this.cardBar = new CardBar(this.white, this.font, {
             cardWidth: 100,
             cardHeight: 180,
             gap: 16
@@ -54,12 +57,12 @@ export class BattleScene extends Scene {
 
         this.addUI(this.cardBar);
 
-        this.discardZone = new DiscardZone(this.white, font, 130, 110);
+        this.discardZone = new DiscardZone(this.white, this.font, 130, 110);
         this.discardZone.anchor("bottom-right", -20, -12);
 
         this.addUI(this.discardZone);
 
-        this.overlay = new GameOverlay(this.white, font);
+        this.overlay = new GameOverlay(this.white, this.font);
 
         this.addUI(this.overlay);
 
@@ -79,6 +82,10 @@ export class BattleScene extends Scene {
         this.turnManager.onEnemyAttack = (cardName: string, damage: number) => {
             if (import.meta.env.DEV)
                 import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`Jogador usou ${cardName} (${damage} dano base)`));
+        };
+
+        this.turnManager.onEffectApplied = (_: string, targetX: number, targetY: number, kind: string, amount: number) => {
+            this.spawnFloatingText(targetX, targetY, kind as FloatingTextType, amount);
         };
 
         this.drawInitialHand();
@@ -377,6 +384,47 @@ export class BattleScene extends Scene {
                 import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`Derrota no round ${this.context.run.currentRound}`));
 
         this.gameOverDelay = 2;
+
+    }
+
+    private spawnFloatingText(x: number, y: number, type: FloatingTextType, amount: number): void {
+        
+        let text = "";
+        let offsetY = -50;
+
+        switch (type) {
+            
+            case "damage":
+
+                text = `-${amount}`;
+
+                break;
+
+            case "heal":
+
+                text = `+${amount}`;
+
+                break;
+
+            case "shield":
+
+                text = `+${amount}`;
+
+                break;
+
+            case "poison":
+
+                text = `-${amount}`;
+
+                offsetY = -35;
+
+                break;
+
+        }
+
+        const floating = new FloatingText(text, x, y + offsetY, type, this.font);
+
+        this.add(floating);
 
     }
 

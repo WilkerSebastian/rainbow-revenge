@@ -22,6 +22,7 @@ export class GameTurnManager {
     public onPhaseChange: ((phase: TurnPhase) => void) | null = null;
     public onEnemyAttack: ((targetName: string, damage: number) => void) | null = null;
     public onEnemyDiscard: (() => void) | null = null;
+    public onEffectApplied: ((targetName: string, targetX: number, targetY: number, kind: string, amount: number) => void) | null = null;
 
     private timers = new TimerManager();
     private enemyAI: EnemyAI;
@@ -151,6 +152,8 @@ export class GameTurnManager {
 
                         target.takeDamage(amount);
 
+                        this.notifyEffect(target, effect.kind, amount);
+
                         if (import.meta.env.DEV)
                             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`${target.unitName} sofreu ${amount} dano (HP: ${target.hp}/${target.maxHp})`));
                         
@@ -159,6 +162,8 @@ export class GameTurnManager {
                     case "heal":
 
                         target.heal(amount);
+
+                        this.notifyEffect(target, effect.kind, amount);
 
                         if (import.meta.env.DEV)
                             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.success(`${target.unitName} recuperou ${amount} (HP: ${target.hp}/${target.maxHp})`));
@@ -169,6 +174,8 @@ export class GameTurnManager {
 
                         target.addShield(amount);
 
+                        this.notifyEffect(target, effect.kind, amount);
+
                         if (import.meta.env.DEV)
                             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.info(`${target.unitName} ganhou ${amount} de shield (Shield: ${target.shield})`));
 
@@ -177,6 +184,8 @@ export class GameTurnManager {
                     case "poison":
 
                         target.applyPoison(amount, effect.duration ?? 1);
+
+                        this.notifyEffect(target, effect.kind, amount);
 
                         if (import.meta.env.DEV)
                             import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`${target.unitName} envenenado com ${amount} dano por ${effect.duration ?? 1} turns`));
@@ -201,6 +210,8 @@ export class GameTurnManager {
                 continue;
 
             const poisonDamage = unit.tickPoison();
+
+            this.notifyEffect(unit, "poison", poisonDamage);
 
             if (import.meta.env.DEV)
                 import("../../lib/debug/DebugLog").then(({ DebugLog }) => DebugLog.warn(`${unit.unitName} sofreu ${poisonDamage} dano veneno (HP: ${unit.hp}/${unit.maxHp})`));
@@ -336,6 +347,13 @@ export class GameTurnManager {
         if (this.onNewTurn)
             this.onNewTurn(this.lastDrawAmount);
 
+    }
+
+    private notifyEffect(target: Unit, kind: string, amount: number): void {
+
+        if (this.onEffectApplied)
+            this.onEffectApplied(target.unitName, target.x, target.y, kind, amount);
+    
     }
 
 }
