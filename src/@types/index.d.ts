@@ -54,6 +54,7 @@ export interface RoundConfig {
     baseDamage: number;
     baseShield: number;
     isBossRound: boolean;
+    allowedEnemyTypes: UnitType[];
 }
 
 export type UnitType = "warrior" | "archer" | "knight" | "unicorn" | "boss";

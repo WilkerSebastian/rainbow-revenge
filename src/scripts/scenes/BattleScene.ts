@@ -8,7 +8,7 @@ import { GameOverlay } from "../ui/GameOverlay";
 import { GameTurnManager } from "../manager/GameTurnManager";
 import type { CardUI } from "../cards/CardUI";
 import type { FloatingTextType, GameResult, TurnPhase } from "../../@types";
-import { ENEMY_TYPES, UNIT_BASE_DATA } from "../data/UnitData";
+import { UNIT_BASE_DATA, UNIT_TYPE_PRIORITY } from "../data/UnitData";
 import type { GameContext } from "../manager/GameContext";
 import { DeckManager } from "../manager/DeckManager";
 import { FloatingText } from "../ui/FloatingText";
@@ -28,6 +28,8 @@ export class BattleScene extends Scene {
     private font: ReturnType<typeof createCanvasFont>;
     private gameOverDelay: number = 0;
 
+    private partySlotMap = new Map<number, number>();
+
     constructor(width: number, height: number, gl: WebGL2RenderingContext, context: GameContext) {
 
         super(width, height);
@@ -35,7 +37,7 @@ export class BattleScene extends Scene {
         this.context = context;
 
         this.white = createWhiteTexture(gl);
-        
+
         this.font = createCanvasFont(gl);
 
         this.gl = gl
@@ -109,7 +111,7 @@ export class BattleScene extends Scene {
             return;
 
         if (this.gameOverDelay > 0) {
-            
+
             this.gameOverDelay -= dt;
 
             if (this.gameOverDelay <= 0)
@@ -123,11 +125,11 @@ export class BattleScene extends Scene {
 
             return
 
-        } 
-  
+        }
+
         const input = this.input;
 
-        if (input && input.isMouseJustPressed(0)) 
+        if (input && input.isMouseJustPressed(0))
             this.context.startNewRun();
 
     }
@@ -136,9 +138,17 @@ export class BattleScene extends Scene {
 
         const party = this.context.run.party;
 
-        for (let i = 0; i < party.length; i++) {
+        this.partySlotMap.clear();
 
-            const partyUnit = party[i];
+        const sorted = party
+            .map((unit, partyIndex) => ({ unit, partyIndex }))
+            .sort((a, b) => UNIT_TYPE_PRIORITY[a.unit.type] - UNIT_TYPE_PRIORITY[b.unit.type]);
+
+        for (let i = 0; i < sorted.length; i++) {
+
+            const { unit: partyUnit, partyIndex } = sorted[i];
+
+            const slotIndex = i + 1;
 
             const base = UNIT_BASE_DATA[partyUnit.type];
 
@@ -148,7 +158,7 @@ export class BattleScene extends Scene {
                 base.displayName,
                 partyUnit.type,
                 "ally",
-                i + 1,
+                slotIndex,
                 partyUnit.maxHp,
                 unitTexture
             );
@@ -159,6 +169,8 @@ export class BattleScene extends Scene {
 
             unit.bonusDamage = partyUnit.bonusDamage;
 
+            this.partySlotMap.set(slotIndex, partyIndex);
+
         }
 
     }
@@ -167,15 +179,17 @@ export class BattleScene extends Scene {
 
         const config = this.context.run.getRoundConfig();
 
+        const allowedTypes = config.allowedEnemyTypes;
+
         for (let i = 0; i < config.enemyCount; i++) {
 
-            const randomIndex = Math.floor(Math.random() * ENEMY_TYPES.length);
+            const randomIndex = Math.floor(Math.random() * allowedTypes.length);
 
-            const type = ENEMY_TYPES[randomIndex];
+            const type = allowedTypes[randomIndex];
 
             const base = UNIT_BASE_DATA[type];
 
-            const unitTexture = getUnitTexture(this.gl, type)
+            const unitTexture = getUnitTexture(this.gl, type);
 
             const hpModifier = type === "knight" ? 1.25 : type === "archer" ? 0.85 : 1.0;
 
@@ -200,13 +214,15 @@ export class BattleScene extends Scene {
 
             const bossData = UNIT_BASE_DATA["boss"];
 
+            const bossTexture = getUnitTexture(this.gl, "boss");
+
             const boss = this.battlefield.spawnUnit(
                 bossData.displayName,
                 "boss",
                 "enemy",
                 config.enemyCount + 1,
                 bossData.baseHp,
-                this.white
+                bossTexture
             );
 
             boss.shield = bossData.baseShield;
@@ -358,15 +374,15 @@ export class BattleScene extends Scene {
 
         const party = this.context.run.party;
 
-        for (let i = 0; i < party.length; i++) {
+        for (const [slotIndex, partyIndex] of this.partySlotMap) {
 
-            const battleUnit = this.battlefield.getUnit("ally", i + 1);
+            const battleUnit = this.battlefield.getUnit("ally", slotIndex);
 
             if (battleUnit && !battleUnit.isDead)
-                party[i].currentHp = battleUnit.hp;
+                party[partyIndex].currentHp = battleUnit.hp;
 
             else
-                party[i].currentHp = 0;
+                party[partyIndex].currentHp = 0;
 
         }
 
@@ -396,12 +412,12 @@ export class BattleScene extends Scene {
     }
 
     private spawnFloatingText(x: number, y: number, type: FloatingTextType, amount: number): void {
-        
+
         let text = "";
         let offsetY = -50;
 
         switch (type) {
-            
+
             case "damage":
 
                 text = `-${amount}`;

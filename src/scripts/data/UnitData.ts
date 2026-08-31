@@ -53,3 +53,11 @@ export const ENEMY_TYPES: UnitType[] = ["warrior", "archer", "knight"];
 export const MAX_PARTY_SIZE = 6;
 
 export const TOTAL_ROUNDS = 10;
+
+export const UNIT_TYPE_PRIORITY: Record<UnitType, number> = {
+    knight: 0,
+    warrior: 1,
+    archer: 2,
+    unicorn: 3,
+    boss: 4
+};
