@@ -20,8 +20,7 @@ export class Unit extends GameObject {
     private whiteTexture: Texture;
     private font: BitmapFont;
 
-    private width: number
-    private height: number
+    private displayHeight: number
 
     private flashCooldown = new Cooldown(0.3);
     private isFlashing = false;
@@ -52,8 +51,7 @@ export class Unit extends GameObject {
         this.whiteTexture = whiteTexture;
         this.font = font;
 
-        this.width = 64;
-        this.height = 80;
+        this.displayHeight = 80;
 
         this.updatePosition();
 
@@ -208,8 +206,10 @@ export class Unit extends GameObject {
 
         }
 
-        const w = this.width;
-        const h = this.height;
+        const texAspect = this.texture.width / this.texture.height;
+
+        const h = this.displayHeight;
+        const w = h * texAspect;
 
         const top = this.y - h * 0.5;
 
@@ -273,8 +273,10 @@ export class Unit extends GameObject {
 
     private drawDeadUnit(batch: SpriteBatch): void {
 
-        const w = this.width;
-        const h = this.height;
+        const texAspect = this.texture.width / this.texture.height;
+
+        const h = this.displayHeight;
+        const w = h * texAspect;
 
         const top = this.y - h * 0.5;
 

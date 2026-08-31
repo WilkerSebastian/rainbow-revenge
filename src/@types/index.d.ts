@@ -130,3 +130,12 @@ export type GameSoundName =
     | "death"
     | "blessing"
     | "turn_start";
+
+export interface PaletteSpriteData {
+    width: number;
+    height: number;
+    pixels: number[];
+}
+
+export type PaletteEntry = [number, number, number, number];
+export type Palette = PaletteEntry[];

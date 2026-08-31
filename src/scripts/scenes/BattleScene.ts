@@ -12,6 +12,7 @@ import { ENEMY_TYPES, UNIT_BASE_DATA } from "../data/UnitData";
 import type { GameContext } from "../manager/GameContext";
 import { DeckManager } from "../manager/DeckManager";
 import { FloatingText } from "../ui/FloatingText";
+import { getUnitTexture } from "../sprites";
 
 export class BattleScene extends Scene {
 
@@ -22,6 +23,7 @@ export class BattleScene extends Scene {
     private readonly overlay: GameOverlay;
     private readonly context: GameContext;
     private readonly white: ReturnType<typeof createWhiteTexture>;
+    private readonly gl: WebGL2RenderingContext;
 
     private font: ReturnType<typeof createCanvasFont>;
     private gameOverDelay: number = 0;
@@ -35,6 +37,8 @@ export class BattleScene extends Scene {
         this.white = createWhiteTexture(gl);
         
         this.font = createCanvasFont(gl);
+
+        this.gl = gl
 
         this.battlefield = new Battlefield(this, this.white, this.font);
         this.turnManager = new GameTurnManager(this.battlefield);
@@ -138,13 +142,15 @@ export class BattleScene extends Scene {
 
             const base = UNIT_BASE_DATA[partyUnit.type];
 
+            const unitTexture = getUnitTexture(this.gl, partyUnit.type);
+
             const unit = this.battlefield.spawnUnit(
                 base.displayName,
                 partyUnit.type,
                 "ally",
                 i + 1,
                 partyUnit.maxHp,
-                this.white
+                unitTexture
             );
 
             unit.hp = partyUnit.currentHp;
@@ -169,6 +175,8 @@ export class BattleScene extends Scene {
 
             const base = UNIT_BASE_DATA[type];
 
+            const unitTexture = getUnitTexture(this.gl, type)
+
             const hpModifier = type === "knight" ? 1.25 : type === "archer" ? 0.85 : 1.0;
 
             const shieldBonus = type === "knight" ? 3 : 0;
@@ -181,7 +189,7 @@ export class BattleScene extends Scene {
                 "enemy",
                 i + 1,
                 enemyHp,
-                this.white
+                unitTexture
             );
 
             unit.shield = config.baseShield + shieldBonus;
